@@ -1,4 +1,4 @@
-/* game-kit 2e206ef: css/kit.css — edit in game-kit and run tools/kit-sync.js */
+/* game-kit 5bb24a6d: css/kit.css — edit in game-kit and run tools/kit-sync.js */
 /* game-kit: shared styles for first-person browser games (windows, HUD, buttons, touch controls,
    status chips, steppers, kanban, app-like software screens, tabs, stamps, share buttons; at the end
    progression pg-*, sim UI nt-/tb-/dl-/ch-*, journal jr-* / stream veil st-* / hiding hd-*, chat cx-*).
@@ -2655,6 +2655,12 @@ body.touch #mg .desk-only { display: none; }
 .iv-photocard { display: flex; flex-direction: column; gap: 8px; }
 .iv-photo { display: block; width: 100%; aspect-ratio: 16 / 10; max-height: 38vh; border-radius: 8px; background: var(--gf-surface-2, #ccc) center / cover no-repeat; border: 1px solid var(--gf-border, var(--line)); }
 .iv-photo.iv-nopic { font-size: 2em; }
+/* 1.21.3 no picture (none given, or it failed to load): a small mark beside the name, the text from the top - never a big empty box */
+.iv-nopic { display: grid !important; place-items: center; color: var(--gf-muted, #8a949a); background: var(--gf-surface-2, rgba(0, 0, 0, 0.25)) !important; }
+.iv-photo.iv-nopic, .tm-content .iv-photo.iv-nopic { width: 64px !important; height: 64px !important; max-height: 64px !important; aspect-ratio: 1 / 1 !important; flex: none; }
+.iv-photocard:has(> .iv-photo.iv-nopic) { display: grid !important; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; align-items: start; }
+.iv-photocard:has(> .iv-photo.iv-nopic) > .iv-photo { grid-row: 1; }
+.gf-pic-probe { display: none !important; }
 .iv-info { display: flex; flex-direction: column; gap: 3px; }
 .iv-name { font-size: 1.1em; }
 .iv-tag, .iv-meta { font-style: normal; font-size: 0.78em; color: var(--gf-text-dim, var(--dim)); }
@@ -2877,6 +2883,10 @@ html[data-gf-no-flash="1"] .wm-layer { animation: none; }
 .tm-content .iv-photo { aspect-ratio: 4 / 3; height: auto; max-height: min(52vh, 560px); width: 100%; background-size: contain; background-color: rgba(0, 0, 0, 0.45); }
 @media (max-height: 520px) { .tm-content .iv-photo { max-height: 58vh; aspect-ratio: 4 / 3; } }
 @media (max-height: 520px) and (min-width: 600px) { .pm { max-width: none; } .pm-list { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gf-space-2, 8px) var(--gf-space-3, 12px); } .pm-item { min-height: 48px; } }
+/* 1.21.5: a low landscape phone (844 x 340 under Safari's bar) keeps every item on screen: three columns once there are more than eight */
+/* 1.21.5: a PC screen no taller than 820 px (1366 x 768) - eight or more items in two columns, so the menu never scrolls */
+@media (max-height: 820px) and (min-width: 900px) { .pm { max-width: none; } .pm-list:has(> :nth-child(8)) { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gf-space-2, 8px) var(--gf-space-3, 12px); } }
+@media (max-height: 400px) and (min-width: 600px) { .pm-list:has(> :nth-child(9)) { grid-template-columns: 1fr 1fr 1fr; } .pm-item { min-height: 44px; } }
 /*@section chat*/
 /* ---- chat standard 1.2 (#35): home / title / call / backlog / drafts / album. Colours come from --cx-* (skins set them from --gfc-*) ---- */
 .cx-app .cx-stage { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -3064,7 +3074,21 @@ html[data-gf-no-flash="1"] .wm-layer { animation: none; }
 /*@end*/
 
 /* ---- the 3D conversation window and choice (js/talk-ui.js, standard 1.7) ---- */
-.gf-talk { display: flex; flex-direction: column; gap: var(--gf-space-3, 12px); min-height: 100%; color: var(--gf-text, #e8e6df); }
+.gf-talk { display: flex; flex-direction: column; gap: var(--gf-space-3, 12px); min-height: 100%; flex: 1 0 auto; font-size: calc(1em * var(--talk-scale, 1)); color: var(--gf-text, #e8e6df); }
+/* 1.21.1 (水無瀬病院 ドット版, iPhone sideways with the address bar, 844x340: 「ズレてます」): the talk never shrinks below its content (its frame
+   always holds the whole text), nothing in it is squashed, and talk-ui fitTalk() makes the picture smaller - keeping its shape, centred - before
+   the text, so the line and 次へ fit the window without scrolling */
+.gf-talk > * { flex-shrink: 0; }
+.gf-talk.gf-fit .gf-talk-img { height: var(--talk-img-h, auto); width: auto; max-width: 100%; max-height: none; align-self: center; }
+.gf-talk.gf-fit[style*="--talk-face-w"] .gf-talk-face { width: var(--talk-face-w); }
+.gf-talk.gf-fit .gf-talk-text { line-height: calc(1.9 - (1 - var(--talk-scale, 1)) * 2); }
+/* low wide window (1.21.2, talk-ui fitTalk adds gf-talk--side): picture left, words right, the foot under the words */
+.gf-talk.gf-talk--side { display: grid; grid-template-columns: minmax(0, var(--talk-side-w, 46%)) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; column-gap: var(--gf-space-4, 16px); row-gap: var(--gf-space-2, 8px); align-content: stretch; }
+.gf-talk.gf-talk--side > .gf-talk-img { grid-column: 1; grid-row: 1 / -1; width: 100%; height: auto; max-height: var(--talk-side-h, 100%); object-fit: contain; align-self: center; }
+.gf-talk.gf-talk--side > .gf-talk-who { grid-column: 2; grid-row: 1; }
+.gf-talk.gf-talk--side > .gf-talk-text { grid-column: 2; grid-row: 2; align-self: center; }
+.gf-talk.gf-talk--side > .gf-talk-row { grid-column: 2; grid-row: 1 / 3; align-self: center; }
+.gf-talk.gf-talk--side > .gf-talk-foot { grid-column: 2; grid-row: 3; margin-top: 0; }
 .gf-talk-img { display: block; width: 100%; aspect-ratio: 16 / 9; height: auto; max-height: 30vh; object-fit: cover; background: #0b0e0f; border: 1px solid var(--gf-border, rgba(255,255,255,.2)); border-radius: var(--gf-radius, 4px); }   /* the box has its size before the picture arrives (1.11.1) */
 .gf-talk-img--kept { opacity: .72; filter: saturate(.75); }   /* the last picture, kept under a line without one (no jump) */
 .gf-talk-row { display: flex; gap: var(--gf-space-3, 12px); align-items: flex-start; }
@@ -3145,7 +3169,8 @@ body.gf-warming .wm-layer, body.gf-warming .rn-wrap, body.gf-warming #mg, body.g
 .mgx-radio-bars b { flex: 1; height: 10%; background: color-mix(in srgb, var(--gf-accent, #3a7a5a) 70%, transparent); border-radius: 2px 2px 0 0; }
 .mgx-radio-hold { width: min(380px, 100%); height: 8px; border-radius: 4px; background: var(--gf-surface-2, #ece6d6); overflow: hidden; }
 .mgx-radio-hold i { display: block; height: 100%; width: 0; background: var(--gf-accent, #3a7a5a); }
-.mgx-radio-heard { margin: 0; min-height: 1.7em; width: min(380px, 100%); text-align: center; color: var(--gf-text); font-size: 0.95em; line-height: 1.7; }
+.mgx-radio-heard { margin: 0; height: 3.4em; overflow: hidden; display: flex; align-items: center; justify-content: center; flex: none; width: min(380px, 100%); text-align: center; color: var(--gf-text); font-size: 0.95em; line-height: 1.7; }   /* 1.21.1: two lines' room, always (the longest caption wraps on a phone; the knob below must never move with the text) */
+.mgx-radio-band span { font-variant-numeric: tabular-nums; }
 @media (max-height: 500px) { .mgx-radio { gap: 6px; } .mgx-radio-knob { width: 84px; height: 84px; } .mgx-radio-bars { height: 36px; } }
 .mgx-radio-signal { display: flex; align-items: center; gap: 8px; width: min(380px, 100%); font-size: 0.8em; color: var(--gf-text-dim); }
 .mgx-radio-signal div { flex: 1; height: 12px; border-radius: 6px; background: var(--gf-surface-2, #ece6d6); overflow: hidden; border: 1px solid var(--gf-border, #d8d2c2); }
@@ -3481,6 +3506,96 @@ body.gf-warming .wm-layer, body.gf-warming .rn-wrap, body.gf-warming #mg, body.g
 .mgx-breath.holding .mgx-breath-btn { transform: scale(0.97); box-shadow: inset 0 3px 8px rgba(0,0,0,0.35); }  /* pair-ok */
 @media (prefers-reduced-motion: reduce) { .mgx-mark-pick.no { animation: none; } }
 
+/* standard 1.24.0: the hands-on stage of the ten new library mini games (js/mg-stage.js): a view (canvas / SVG) and a side of controls that fit
+   a phone without scrolling (portrait: the side under the view; a low landscape phone: the side on the right). Solved: the side folds away for 次へ. */
+@media (min-width: 500px) and (min-height: 500px) { .mgx.mgx--st { width: min(660px, calc(100vw - 24px)); } }
+@media (min-width: 900px) and (min-height: 500px) { .mgx.mgx--st { width: min(780px, calc(100vw - 24px)); } }
+.mgx--st .mgx-help { margin: 4px 0 8px; }
+.mgx--st .mgx-msg { margin: 6px 0 0; min-height: 2.7em; line-height: 1.35; }
+.mgx-st { --st-h: clamp(160px, calc(100dvh - 420px), 340px); display: grid; gap: 10px; }
+.mgx-st [hidden] { display: none !important; }
+.mgx-st-view { position: relative; height: var(--st-h); border-radius: 8px; overflow: hidden; background: #0d0b0a; }  /* pair-ok: the stage is art */
+.mgx-st-view > canvas, .mgx-st-view > svg { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
+.mgx-st-view:focus-visible, .mgx-st-view > canvas:focus-visible, .mgx-st-view > svg:focus-visible { outline: 3px solid var(--gf-accent, #3a7a5a); outline-offset: -3px; }
+.mgx-st-side { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-content: flex-start; align-items: center; }
+.mgx-st-side .btn { min-height: 48px; min-width: 64px; margin: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
+.mgx-st-side .btn.held, .mgx-st-side .btn.on { box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.35), 0 0 0 2px var(--gf-accent, #3a7a5a); }  /* pair-ok */
+.mgx-st-line { flex: 1 1 100%; height: 2.9em; margin: 0; overflow: hidden; line-height: 1.45; font-size: 0.92em; color: var(--gf-text); text-align: center; font-variant-numeric: tabular-nums; }
+.mgx-st-row { display: flex; gap: 8px; flex: 1 1 100%; justify-content: center; flex-wrap: wrap; }
+@media (min-width: 900px) and (min-height: 500px) { .mgx-st { grid-template-columns: minmax(0, 1fr) 230px; --st-h: clamp(220px, calc(100dvh - 300px), 380px); } .mgx--solved .mgx-st { --st-h: clamp(200px, calc(100dvh - 360px), 380px); } }
+.mgx--solved .mgx-st-side { display: none; }
+.mgx--solved .mgx-st { grid-template-columns: 1fr !important; }
+@media (max-height: 500px) and (min-width: 600px) {
+  .mgx.mgx--st { padding: 10px 16px; }
+  .mgx--st .mgx-help { font-size: 0.86em; line-height: 1.45; margin: 2px 0 6px; }
+  .mgx--st .mgx-msg { min-height: 1.4em; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mgx-st { grid-template-columns: minmax(0, 1fr) minmax(200px, 36%); --st-h: calc(100dvh - 170px); }
+  .mgx--solved .mgx-st { --st-h: calc(100dvh - 232px); }
+  .mgx-st-line { height: 4.35em; font-size: 0.86em; }
+}
+@media (max-height: 360px) and (min-width: 600px) { .mgx--st .mgx-head .btn { min-height: 44px; padding-block: 4px; } }
+.mgx-dr-rock { min-width: 120px; }
+.mgx-dr-pull { min-width: 140px; }
+.mgx-tp-all { min-width: 132px; }
+/* switchboard: an HTML board (lamps, jacks) with the cords drawn over it in SVG */
+.mgx-sb .mgx-st-view { background: linear-gradient(#3a2a1e, #2a1e16); }  /* pair-ok: a wooden board */
+.mgx-sb-board { position: relative; height: 100%; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; padding: 8px; box-sizing: border-box; }
+.mgx-sb-in, .mgx-sb-out { display: grid; gap: 6px; flex: 1 1 auto; max-height: 120px; grid-auto-rows: 1fr; }
+.mgx-sb-out { max-height: 200px; }
+.mgx-sb-in { grid-template-columns: repeat(6, 1fr); }
+.mgx-sb-out { grid-template-columns: repeat(4, 1fr); }
+@media (min-aspect-ratio: 3/2) { .mgx-sb-out { grid-template-columns: repeat(8, 1fr); } }
+.mgx .mgx-sb-jack { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 46px; min-width: 0; margin: 0; padding: 4px; border-radius: 6px; background: #1c1410; color: #f0e0c0; border: 1px solid #6a5038; font-weight: 700; touch-action: manipulation; }  /* pair-ok: brass plates on dark wood */
+.mgx .mgx-sb-jack:hover:not(:disabled) { background: #2a1e16; }  /* pair-ok */
+.mgx-sb-lamp { --p: 1; width: 18px; height: 18px; border-radius: 50%; background: #3a2a1e; box-shadow: inset 0 0 0 2px #6a5038; flex: none; }  /* pair-ok: an unlit lamp */
+.mgx-sb-injack.lit .mgx-sb-lamp { background: conic-gradient(#ffb43a calc(var(--p) * 360deg), #7a4a18 0); box-shadow: 0 0 10px #ffb43a; animation: mgx-sb-blink 0.9s steps(2) infinite; }  /* pair-ok: a ringing lamp and its patience */
+.mgx-sb-injack.held { outline: 3px solid #ffd890; outline-offset: -3px; }  /* pair-ok */
+.mgx-sb-injack.held .mgx-sb-lamp { animation: none; }
+.mgx-sb-injack.ghost span { text-decoration: line-through; color: #b09880; }  /* pair-ok: a line taped over */
+.mgx-sb-injack.ghost.lit .mgx-sb-lamp { background: #ff4a3a; box-shadow: 0 0 12px #ff4a3a; }  /* pair-ok */
+@keyframes mgx-sb-blink { 50% { filter: brightness(0.55); } }
+.mgx-sb-hole { width: 14px; height: 14px; border-radius: 50%; background: #050403; box-shadow: 0 0 0 3px #b08a4a; flex: none; }  /* pair-ok: a brass jack */
+.mgx-sb-cap { margin: 0; height: 2.8em; overflow: hidden; line-height: 1.4; font-size: 0.9em; color: #f8ecd8; background: rgba(0, 0, 0, 0.35); border-radius: 6px; padding: 2px 8px; }  /* pair-ok: light words on the dark board */
+.mgx-sb-cords { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.mgx-sb-cords path { fill: none; stroke: #c83a2a; stroke-width: 4px; stroke-linecap: round; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.6)); }  /* pair-ok */
+.mgx-sb-cords path.ghost { stroke: #e8e0d0; }  /* pair-ok */
+.mgx-sb-dirbox { flex: 1 1 100%; font-size: 0.86em; color: var(--gf-text); }
+.mgx-sb-dirbox b { color: var(--gf-heading, var(--gf-text)); }
+.mgx-sb-dir { list-style: none; margin: 2px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; }
+.mgx-sb-dir li { display: flex; justify-content: space-between; gap: 6px; padding: 1px 6px; margin: 0; border: 0; border-radius: 4px; background: none; color: var(--gf-text); }
+.mgx-sb-dir li em { font-style: normal; font-variant-numeric: tabular-nums; color: var(--gf-text); font-weight: 700; }
+.mgx-sb-dir li.gone span { text-decoration: line-through; }
+.mgx-sb-dir li.hint { background: var(--gf-surface-2); outline: 2px solid var(--gf-accent, #3a7a5a); }
+@media (max-height: 500px) and (min-width: 600px) { .mgx-sb .mgx-sb-dir { grid-template-columns: 1fr; } .mgx-sb-dir li { padding: 0 6px; line-height: 1.3; } .mgx .mgx-sb-jack { min-height: 44px; } .mgx-sb-cap { height: 1.45em; white-space: nowrap; text-overflow: ellipsis; } }
+@media (max-height: 360px) and (min-width: 600px) { .mgx-sb-dirbox { font-size: 0.78em; } }
+/* puzzle-box */
+.mgx-pb .mgx-st-view { background: radial-gradient(ellipse at 50% 60%, #3a2c22, #16100c 75%); }  /* pair-ok */
+.mgx-pb-face { stroke: #1a100a; stroke-width: 0.02; }  /* pair-ok */
+.mgx-pb-gap { fill: #0a0604; stroke: #000; stroke-width: 0.01; }  /* pair-ok */
+.mgx-pb-panel { cursor: pointer; outline: none; }
+.mgx-pb-panel polygon { stroke: #24160c; stroke-width: 0.025; }  /* pair-ok */
+.mgx-pb-grain line { stroke: rgba(30, 18, 8, 0.35); stroke-width: 0.012; }  /* pair-ok */
+.mgx-pb-panel:focus-visible polygon, .mgx-pb-panel:hover polygon { stroke: #ffd890; stroke-width: 0.05; }  /* pair-ok */
+.mgx-pb-panel.hint polygon { stroke: #ffb44a; stroke-width: 0.06; filter: drop-shadow(0 0 0.06px #ffb44a); }  /* pair-ok */
+.mgx-pb-panel.wig { animation: mgx-pb-wig 0.36s; }
+@keyframes mgx-pb-wig { 25% { transform: translate(0.03px, 0); } 75% { transform: translate(-0.03px, 0); } }
+.mgx-pb-inside { font-size: 0.32px; fill: #f0e0b8; text-anchor: middle; dominant-baseline: middle; font-weight: 700; }  /* pair-ok */
+/* knot-untangle */
+.mgx-kn-svg { cursor: grab; }
+.mgx-kn-cord { transition: stroke 0.2s; }
+.mgx-kn-pin.worst { animation: mgx-kn-glow 1s ease-in-out infinite; }
+@keyframes mgx-kn-glow { 50% { opacity: 0.55; } }
+/* footprint-track: the clue card */
+.mgx-fp-clue { display: flex; align-items: center; gap: 10px; flex: 1 1 100%; justify-content: center; color: var(--gf-text); font-size: 0.9em; }
+.mgx-fp-clue canvas { width: 72px; height: 36px; border-radius: 4px; border: 1px solid var(--gf-border-strong, #b8b0a0); }
+@media (max-height: 500px) and (min-width: 600px) { .mgx-fp-clue canvas { width: 56px; height: 28px; } }
+.mgx-fp-go { min-width: 180px; }
+.mgx-rb-pick .btn { min-width: 120px; font-size: 1.05em; }
+/* the reading panel at the end of steam-letter / torn-paper (js/mg-read.js) */
+.mgx--reading .mgx-help { display: none; }
+.mgx-read { height: clamp(220px, calc(100dvh - 300px), 520px); display: flex; justify-content: center; align-items: flex-start; padding: 8px 4px; box-sizing: border-box; }
+@media (max-height: 500px) and (min-width: 600px) { .mgx-read { height: calc(100dvh - 180px); padding: 2px; } }
+
 /* ---- mini game widgets (js/mg-widgets.js: from 撤去通知 / 浦川): the panel colours are the --gf-mg tokens ---- */
 .mg-row { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin: 8px 0; }
 .mg-drum { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 92px; }
@@ -3636,4 +3751,167 @@ body.touch #say.on { pointer-events: auto; }   /* a tap on the thought band open
 .mgx-photo-read span { padding: 2px 8px; border-radius: 6px; background: rgba(0, 0, 0, 0.35); /* pair-ok */ color: #ffc2a8; /* pair-ok */ }
 .mgx-photo-read span.mgx-photo-good { color: #a8f0b4; /* pair-ok */ }
 @media (max-height: 500px) { .mgx-photo-read { font-size: 14px; } }
+/* 1.21.4 (鏡屋 P36 at 390x844): the readings and the message have a fixed two-line box (a longer text scrolls inside it), so it never pushes
+   the ring, the buttons or the shutter */
+.mgx-photo-read { height: calc(3em + 12px); overflow-y: auto; align-content: flex-start; }
+.mgx:has(.mgx-photo) .mgx-msg { height: 3.4em; overflow-y: auto; }
 .ms-pin--next { fill: var(--gf-danger, #d0603a); }
+/* 1.22.0: a dot thumbnail (inventory-ui setItemThumbs) is shown whole and sharp */
+.iv-dotthumb { background-size: contain !important; background-repeat: no-repeat; background-position: center; image-rendering: pixelated; }
+/* 1.25.2 code-drums with choices (鏡屋 the storehouse lock): one row per place - its clue, then the numbers to pick from */
+.mgx-code-pick { display: grid; gap: 10px; width: min(560px, 100%); margin: 6px auto 0; }
+.mgx-code-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 8px 10px; border: 1px solid var(--gf-mg-line, #2a5a3a); border-radius: 8px; }
+.mgx-code-q { display: flex; gap: 10px; align-items: baseline; line-height: 1.5; }
+.mgx-code-q b { font-size: 1.15em; min-width: 1.4em; }
+.mgx-code-opts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.mgx-code-opt { min-width: 48px; min-height: 48px; font-size: 1.2em; }
+.mgx-code-opt.on { outline: 3px solid var(--gf-accent, #e8b040); outline-offset: 1px; font-weight: 700; }
+@media (max-width: 560px) { .mgx-code-row { grid-template-columns: 1fr; } .mgx-code-opts { justify-content: flex-start; } }
+/* 1.25.2 (鏡屋 P36, mirror-beam at 390x844): on a narrow screen a mini game's message has a fixed two-line box (a longer one scrolls in it) */
+@media (max-width: 560px) { .mgx .mgx-msg { height: 3.4em; min-height: 0; overflow-y: auto; } }
+/* 1.25.2 photo-focus with a stick (cfg.stick, 鏡屋): gauges | the stick (up/down = size, left/right = focus) | the shutter */
+.mgx-photo-pad { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 14px; width: min(460px, 100%); }
+.mgx-photo-gauges { display: grid; gap: 10px; }
+.mgx-photo-g { display: grid; gap: 4px; font-size: 13px; line-height: 1.3; }
+.mgx-photo-g i { position: relative; display: block; height: 10px; border-radius: 5px; background: rgba(255, 255, 255, 0.16); /* pair-ok */ }
+.mgx-photo-g b { position: absolute; top: -3px; left: calc(var(--v, 0) * 100% - 4px); width: 8px; height: 16px; border-radius: 3px; background: #e8b040; /* pair-ok */ }
+.mgx-photo-stick { --s: 132px; position: relative; width: var(--s); height: var(--s); border-radius: 50%; touch-action: none; cursor: grab; user-select: none;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.10) 0 38%, rgba(255, 255, 255, 0.04) 39% 100%); border: 2px solid rgba(255, 255, 255, 0.35); /* pair-ok */ }
+.mgx-photo-stick:focus-visible { outline: 3px solid var(--gf-accent, #3a7a5a); outline-offset: 3px; }
+.mgx-photo-stick em { position: absolute; font-style: normal; font-size: 12px; line-height: 1; opacity: 0.8; pointer-events: none; }
+.mgx-photo-stick em.u { top: 6px; left: 50%; transform: translateX(-50%); } .mgx-photo-stick em.d { bottom: 6px; left: 50%; transform: translateX(-50%); }
+.mgx-photo-stick em.l { left: 6px; top: 50%; transform: translateY(-50%); } .mgx-photo-stick em.r { right: 4px; top: 50%; transform: translateY(-50%); }
+.mgx-photo-knob { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%; background: #e8b040; /* pair-ok */ box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5); pointer-events: none; transition: transform 0.08s ease-out; }
+.mgx-photo-pad .mgx-photo-shutter { min-height: 64px; }
+@media (max-height: 500px) { .mgx-photo-stick { --s: 112px; } .mgx-photo-knob { width: 44px; height: 44px; margin: -22px 0 0 -22px; } .mgx-photo-pad { width: auto; gap: 10px; } }
+
+/* 1.26.0 (鏡屋 2026-11-22 「横向きのスマホで、ファインダーと番号錠がスクロールなしで収まるように」, P44): a short landscape screen
+   (844x390, 844x340) shows a whole mini game without scrolling: the help is one line (a tap opens it), the stick and the lock rows are
+   compact, the lock's 「開ける」 sits beside the rows */
+@media (max-height: 500px) and (min-width: 600px) {
+  .mgx .mgx-help { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 2px 0 6px; line-height: 1.5; cursor: pointer; }
+  .mgx .mgx-help.mgx-help--open { white-space: normal; }
+  .mgx .mgx-msg { margin: 4px 0 0; min-height: 0; height: 1.6em; line-height: 1.6; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .mgx-photo:has(.mgx-photo-pad) { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; gap: 6px 14px; }
+  .mgx-photo:has(.mgx-photo-pad) .mgx-photo-view { grid-row: 1 / 3; width: min(330px, 36vw, calc((100dvh - 190px) * 1.5)); }
+  .mgx-mirror-box { width: min(300px, calc(100dvh - 180px)); margin: 6px; }
+  .mgx-mirror-m { width: 42px; height: 42px; margin: -21px 0 0 -21px; }
+  .mgx-mirror-m i { width: 38px; margin-left: -19px; }
+  .mgx-photo-pad { grid-template-columns: minmax(96px, 1fr) auto auto; gap: 10px; }
+  .mgx-photo-stick { --s: 100px; }
+  .mgx-photo-knob { width: 40px; height: 40px; margin: -20px 0 0 -20px; }
+  .mgx-photo-pad .mgx-photo-shutter { min-height: 52px; padding-inline: 12px; }
+  .mgx-body:has(> .mgx-code-pick) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; }
+  .mgx-code-pick { gap: 5px; margin: 0; width: 100%; }
+  .mgx-code-row { grid-template-columns: minmax(0, 1fr) auto; padding: 3px 8px; gap: 4px 10px; }
+  .mgx-code-q { line-height: 1.3; }
+  .mgx-code-opt { min-width: 44px; min-height: 44px; font-size: 1.05em; }
+  .mgx-order { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; }
+  .mgx-order-list { gap: 3px; }
+  .mgx-order-step { min-height: 44px; padding: 2px 10px; }
+  .mgx-order .mgx-row { margin-top: 0; }
+  .mgx-order .mgx-row .btn { white-space: normal; width: 6.5em; min-height: 56px; padding-inline: 8px; line-height: 1.3; }
+  .mgx-order-step { line-height: 1.3; font-size: 0.94em; }
+  .mgx-body:has(> .mgx-code-pick) .mgx-code-btn { margin: 0; min-width: 0; min-height: 56px; padding-inline: 16px; }
+}
+@media (max-height: 360px) and (min-width: 600px) {
+  .mgx .mgx-head { min-height: 0; }
+  .mgx .mgx-head .mgx-close { margin-block: 0; }
+  .mgx-code-pick { gap: 4px; }
+  .mgx-code-row { padding: 1px 8px; }
+  .mgx-photo-stick { --s: 92px; }
+  .mgx-photo:has(.mgx-photo-pad) .mgx-photo-view { width: min(300px, 34vw, calc((100dvh - 190px) * 1.5)); }
+  .mgx-mirror-box { width: min(300px, calc(100dvh - 170px)); margin: 6px; }
+  .mgx-order { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; }
+  .mgx-order-list { gap: 3px; }
+  .mgx-order-step { min-height: 44px; padding: 2px 10px; }
+  .mgx-order .mgx-row { margin-top: 0; }
+  .mgx-order .mgx-row .btn { white-space: normal; width: 6.5em; min-height: 56px; padding-inline: 8px; line-height: 1.3; }
+  .mgx-order-step { line-height: 1.3; font-size: 0.94em; }
+}
+/* 1.26.1 (五人分の朝 P36 at 390x844, layer-board): the STEP line and the hint lines have fixed boxes (a longer text scrolls inside them),
+   so a longer step or one more hint never moves the parts or the buttons */
+.mgx-layer-step { height: calc(3em + 16px); line-height: 1.5; overflow-y: auto; box-sizing: border-box; }
+.mgx-layer-hint { height: 3em; line-height: 1.5; overflow-y: auto; align-content: start; }
+.mgx-layer-hint[hidden] { display: grid; visibility: hidden; }
+/* 1.26.3 (五人分の朝 P44 at 844x390 / 667x375 / 844x340, layer-board scrolled by 535-569 px): on a short landscape screen the board is two
+   columns - the parts on the left (two to a row; js/mg-layer-board.js marks a part that does not fit half a row .wide and it takes a whole
+   row), the STEP line, the tools (戻す・初めへ・手掛かり・照合) two by two and the hints in a side column on the right. Each part is one row: its
+   label in a narrow column, then the choices as compact chips (44 px high, a long choice wraps to two lines inside its chip). The picture
+   is left out (the STEP line and the labels carry it); an order list drops its arrows (tap two steps to swap them, as before). */
+@media (max-height: 500px) and (min-width: 600px) {
+  .mgx-layer { grid-template-columns: minmax(0, 1fr) 212px; grid-template-areas: "parts step" "parts tools" "parts hint"; grid-template-rows: auto auto minmax(3.2em, 1fr); gap: 5px 10px; align-items: start; }
+  .mgx-layer > .mgx-layer-fig { display: none; }
+  .mgx-layer > .mgx-layer-step { grid-area: step; height: calc(3em + 8px); padding: 4px 8px; font-size: 0.82em; }
+  .mgx-layer > .mgx-layer-parts { grid-area: parts; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; gap: 4px; }
+  .mgx-layer > .mgx-layer-hint { grid-area: hint; height: 100%; min-height: 3.2em; font-size: 0.8em; }
+  .mgx-layer > .mgx-layer-tools { grid-area: tools; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 0; }
+  .mgx-layer-tools .btn { width: 100%; min-width: 0; min-height: 44px; padding: 2px 6px; font-size: 0.8em; line-height: 1.2; white-space: normal; justify-content: center; }
+  .mgx-layer-part { display: flex; align-items: center; gap: 6px; padding: 2px 6px; min-width: 0; }
+  .mgx-layer-part.wide { grid-column: 1 / -1; }
+  .mgx-layer-label { margin: 0; font-size: 0.8em; flex: 0 0 5.4em; line-height: 1.25; }
+  .mgx-layer-opts { flex: 1 1 0; min-width: 0; gap: 4px; flex-wrap: wrap; }
+  .mgx-layer-opt { min-height: 44px; min-width: 44px; max-width: 8.5em; padding: 2px 7px; font-size: 0.8em; line-height: 1.2; }
+  .mgx-layer-opt.on::before { content: none; }
+  .mgx-layer-opt.on { box-shadow: inset 0 0 0 2px var(--gf-accent-ink, #fff); }
+  .mgx-layer-count { margin: 0; font-size: 0.78em; flex: none; }
+  .mgx-layer-part .mgx-order-list { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+  .mgx-layer-part .mgx-order-list li { flex: 1 1 0; min-width: 0; }
+  .mgx-layer-part .mgx-order-step { min-height: 44px; padding: 2px 6px; font-size: 0.8em; gap: 4px; line-height: 1.2; }
+  .mgx-layer-part .mgx-order-mv { display: none; }
+  .mgx-layer-shift { gap: 6px; }
+  .mgx-layer-shift .btn { min-height: 44px; min-width: 44px; }
+  .mgx-layer-tools .btn svg { width: 1.1em; height: 1.1em; flex: none; }
+}
+@media (max-height: 500px) and (min-width: 600px) {
+  /* a part whose choices do not fit beside the label: the label goes above them (.stack, js/mg-layer-board.js) */
+  .mgx-layer-part.stack { flex-wrap: wrap; gap: 2px 6px; }
+  .mgx-layer-part.stack > .mgx-layer-label { flex: 1 1 100%; }
+}
+/* a narrower landscape phone (667x375): a narrower side column and label, smaller chips */
+@media (max-height: 500px) and (min-width: 600px) and (max-width: 760px) {
+  .mgx-layer { grid-template-columns: minmax(0, 1fr) 176px; }
+  .mgx-layer > .mgx-layer-step { height: calc(4.2em + 8px); line-height: 1.4; font-size: 0.78em; }
+  .mgx-layer-label { flex-basis: 4.4em; font-size: 0.74em; }
+  .mgx-layer-opt { max-width: 7em; padding: 2px 6px; font-size: 0.76em; }
+  .mgx-layer-part .mgx-order-step { font-size: 0.76em; }
+}
+/* 1.26.4 (出口はこちらです P44: tune-radio 70-114 px, lock-pick 43-87 px, switch-panel 73-117 px at 844x390 / 844x340 / 667x375): on a short
+   landscape screen every mini game window puts its help line up in the title row (one line, a tap opens it as before; the head becomes part
+   of the window's grid, ~30 px for the board), and these three lay out sideways: the radio's band, words and meters left of the knob, the
+   lock's pins left of the wrench and the button, the switch board's cells lower than they are wide */
+@media (max-height: 500px) and (min-width: 600px) {
+  .mgx { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; column-gap: 10px; align-items: center; }
+  .mgx > .mgx-head { display: contents; }
+  .mgx > .mgx-head > b { grid-row: 1; grid-column: 1; max-width: 40vw; line-height: 1.3; }
+  .mgx > .mgx-head > .mgx-pips { grid-row: 1; grid-column: 3; }
+  .mgx > .mgx-head > .mgx-close { grid-row: 1; grid-column: 4; }
+  .mgx > .mgx-help { grid-row: 1; grid-column: 2; margin: 0; }
+  .mgx > :not(.mgx-head):not(.mgx-help) { grid-column: 1 / -1; }
+  .mgx > .mgx-body { margin-top: 6px; }
+  .mgx-radio { display: grid; grid-template-columns: minmax(0, 380px) auto; grid-template-areas: "band knob" "heard knob" "signal knob" "bars knob" "hold knob"; justify-content: center; align-items: center; gap: 4px 24px; }
+  .mgx-radio > .mgx-radio-band { grid-area: band; width: 100%; }
+  .mgx-radio > .mgx-radio-heard { grid-area: heard; width: 100%; height: 2.6em; }
+  .mgx-radio > .mgx-radio-signal { grid-area: signal; width: 100%; }
+  .mgx-radio > .mgx-radio-bars { grid-area: bars; width: 100%; height: 30px; }
+  .mgx-radio > .mgx-radio-hold { grid-area: hold; width: 100%; }
+  .mgx-radio > .mgx-radio-knob { grid-area: knob; width: 100px; height: 100px; }
+  .mgx-lock { display: grid; grid-template-columns: auto auto; grid-template-areas: "body wrench" "body btn"; justify-content: center; align-items: center; gap: 10px 24px; }
+  .mgx-lock > .mgx-lock-body { grid-area: body; width: 300px; }
+  .mgx-lock > .mgx-lock-wrench { grid-area: wrench; align-self: end; }
+  .mgx-lock > .mgx-lock-btn { grid-area: btn; align-self: start; min-width: 200px; }
+  .mgx-switch { width: min(calc(var(--n, 3) * 76px + 24px), 100%); gap: 6px; padding: 8px; }
+  .mgx-sw { aspect-ratio: auto; min-height: 44px; height: calc((100dvh - 220px) / var(--n, 3)); max-height: 64px; flex-direction: row; gap: 10px; }
+  .mgx-sw-lamp { width: 22px; height: 22px; }
+}
+@media (max-height: 360px) and (min-width: 600px) {
+  .mgx { padding-block: 10px; }
+  .mgx > .mgx-body { margin-top: 2px; }
+  .mgx > .mgx-msg { margin-top: 2px; }
+  .mgx-radio > .mgx-radio-knob { width: 88px; height: 88px; }
+  .mgx-radio > .mgx-radio-bars { height: 24px; }
+}
+/* 1.26.5 (八尺 P44: the salt / pour mini game scrolled 16-31 px at 667x375 / 844x340): on a short landscape screen the dish stands left of the button */
+@media (max-height: 500px) and (min-width: 600px) {
+  .mgx-pour { flex-direction: row; justify-content: center; gap: 28px; }
+}

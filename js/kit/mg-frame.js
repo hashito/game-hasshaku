@@ -1,4 +1,4 @@
-/* game-kit 1b8c7db: js/mg-frame.js — edit in game-kit and run tools/kit-sync.js */
+/* game-kit 5bb24a6d: js/mg-frame.js — edit in game-kit and run tools/kit-sync.js */
 // The frame of the library mini games (js/mg-*.js): a top-anchored panel (title, close, help, the stage, a message line) inside the host
 // the game gives. Esc and the close button end without penalty. Style: css/kit.css "mini game library" block (.mgx-*, theme tokens).
 //   const f = mgFrame(host, { title, help, cfg, ctx }, (ok) => done(ok));
@@ -15,8 +15,10 @@ export const skinOf = (cfg = {}) => (SKINS.includes(cfg.skin) ? cfg.skin : 'pape
 
 export function mgFrame(host, { title = '', help = '', cfg = {}, ctx = {} } = {}, done = () => {}) {
   const calm = !!ctx.calm || (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches);
-  host.innerHTML = `<div class="mgx mgx--skin-${skinOf(cfg)}${calm ? ' mgx--calm' : ''}" role="dialog" aria-label="${esc(title)}"><div class="mgx-head"><b>${esc(title)}</b><span class="mgx-pips" aria-hidden="true"></span><button type="button" class="btn mgx-close" data-close>閉じる</button></div>${help ? `<p class="mgx-help">${esc(help)}</p>` : ''}<div class="mgx-body"></div><p class="mgx-msg" aria-live="polite"></p></div>`;
+  host.innerHTML = `<div class="mgx mgx--skin-${skinOf(cfg)}${calm ? ' mgx--calm' : ''}" role="dialog" aria-label="${esc(title)}"><div class="mgx-head"><b>${esc(title)}</b><span class="mgx-pips" aria-hidden="true"></span><button type="button" class="btn mgx-close" data-close>閉じる</button></div>${help ? `<p class="mgx-help" title="${esc(help)}">${esc(help)}</p>` : ''}<div class="mgx-body"></div><p class="mgx-msg" aria-live="polite"></p></div>`;
   const root = host.querySelector('.mgx'), msg = host.querySelector('.mgx-msg'), body = host.querySelector('.mgx-body'), pips = host.querySelector('.mgx-pips');
+  // 1.26.0 (鏡屋 「横向きのスマホでスクロールなし」): on a short landscape screen the help is one line (css); a tap shows all of it
+  const helpEl = host.querySelector('.mgx-help'); if (helpEl) helpEl.addEventListener('click', () => helpEl.classList.toggle('mgx-help--open'));
   let finished = false, winning = false;
   const offs = [];
   const replay = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
