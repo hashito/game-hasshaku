@@ -1,4 +1,4 @@
-/* game-kit 5bb24a6d: css/kit.css — edit in game-kit and run tools/kit-sync.js */
+/* game-kit f89b1fcd: css/kit.css — edit in game-kit and run tools/kit-sync.js */
 /* game-kit: shared styles for first-person browser games (windows, HUD, buttons, touch controls,
    status chips, steppers, kanban, app-like software screens, tabs, stamps, share buttons; at the end
    progression pg-*, sim UI nt-/tb-/dl-/ch-*, journal jr-* / stream veil st-* / hiding hd-*, chat cx-*).
@@ -48,6 +48,9 @@ button { font-family: inherit; }
 #crosshair.on { width: 18px; height: 18px; margin: -9px 0 0 -9px; background: transparent; border: 3px solid var(--accent2); }
 #prompt { position: absolute; left: 50%; top: calc(50% + 26px); transform: translateX(-50%); background: var(--gf-panel-soft, rgba(255, 253, 246, 0.94)); padding: 4px 12px; border-radius: 8px; font-weight: 700; white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis; }
 #prompt:empty { display: none; }
+/* 1.31.0: a thing already read / looked at: the same [E] line, quieter (no bold, no ring); the crosshair a thin grey square instead of the accent */
+#prompt.seen { font-weight: 400; box-shadow: none; outline: none; }
+#crosshair.on.seen { border-width: 2px; border-color: var(--gf-text-dim, #9a9a9a); }
 #hud-left { position: absolute; left: 12px; top: 12px; display: flex; flex-direction: column; gap: 8px; max-width: min(460px, 70vw); }
 #objective { background: var(--gf-panel-soft, rgba(255, 253, 246, 0.9)); border-radius: 12px; padding: 8px 12px; line-height: 1.6; border: 1px solid var(--line); }
 #objective .day { font-weight: 700; color: var(--gf-heading, #2f5e46); }
@@ -3534,6 +3537,16 @@ body.gf-warming .wm-layer, body.gf-warming .rn-wrap, body.gf-warming #mg, body.g
   .mgx-st-line { height: 4.35em; font-size: 0.86em; }
 }
 @media (max-height: 360px) and (min-width: 600px) { .mgx--st .mgx-head .btn { min-height: 44px; padding-block: 4px; } }
+/* safe-listen (1.28.0): a slot per number of the code - its way to turn, then the number once it catches */
+.mgx-sf-slots { display: flex; gap: 6px; flex: 1 1 100%; justify-content: center; }
+.mgx-sf-slot { flex: 1 1 0; max-width: 96px; display: flex; flex-direction: column; align-items: center; padding: 2px 4px; border: 2px solid var(--gf-border, #5a5a5a); border-radius: 6px; line-height: 1.2; color: var(--gf-text); }
+.mgx-sf-slot small { font-size: 0.78em; white-space: nowrap; }
+.mgx-sf-slot b { font-size: 1.15em; font-variant-numeric: tabular-nums; letter-spacing: 0.05em; }
+.mgx-sf-slot.now { border-color: var(--gf-accent, #3a7a5a); box-shadow: 0 0 0 2px var(--gf-accent, #3a7a5a); }  /* pair-ok */
+.mgx-sf-slot.heard { border-color: #d8a020; box-shadow: 0 0 0 2px #d8a020; }  /* pair-ok */
+.mgx-sf-slot.done { border-color: var(--gf-accent, #3a7a5a); }
+@media (max-width: 599px) { .mgx-st.mgx-sf { --st-h: clamp(150px, calc(100dvh - 480px), 320px); } }
+@media (max-height: 500px) and (min-width: 600px) { .mgx-sf-slot { padding: 0 4px; } .mgx-sf-slot small { font-size: 0.72em; } .mgx-sf-slot b { font-size: 1em; } .mgx-sf .mgx-st-line { height: 2.9em; } .mgx-sf .mgx-st-side .btn { min-height: 44px; } }
 .mgx-dr-rock { min-width: 120px; }
 .mgx-dr-pull { min-width: 140px; }
 .mgx-tp-all { min-width: 132px; }
@@ -3914,4 +3927,96 @@ body.touch #say.on { pointer-events: auto; }   /* a tap on the thought band open
 /* 1.26.5 (八尺 P44: the salt / pour mini game scrolled 16-31 px at 667x375 / 844x340): on a short landscape screen the dish stands left of the button */
 @media (max-height: 500px) and (min-width: 600px) {
   .mgx-pour { flex-direction: row; justify-content: center; gap: 28px; }
+}
+
+/* 1.27.0 photo-focus cfg.full (鏡屋 「写真を取るUIについて画像を全面に出して、ジョイスティックを重ねるみたいな表示にしてほしい」): the picture fills the
+   screen, the controls float over it, see-through. Portrait: the stick, the gauges and the shutter in one row at the bottom. Landscape: the
+   stick at the bottom left, the gauges over the shutter at the right, the frame in the middle clear. tools/check-playtest.mjs P46. */
+.mgx-full-layer { position: fixed; inset: 0; z-index: 2147482000; background: #000; animation: mgx-full-in 0.18s ease-out; }  /* pair-ok: behind the picture */
+@keyframes mgx-full-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .mgx-full-layer { animation: none; } }
+.mgx.mgx--photo-full { position: absolute; inset: 0; width: auto; max-width: none; height: auto; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: #000; overflow: hidden; transform: none; animation: none; }  /* pair-ok: no mgx-open (it moves the panel by -50 %) */
+.mgx.mgx--photo-full .mgx-head { position: absolute; z-index: 3; top: 0; left: 0; right: 0; margin: 0; padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 6px max(12px, env(safe-area-inset-left)); border: 0; background: linear-gradient(rgba(0, 0, 0, 0.72), rgba(0, 0, 0, 0.35) 75%, rgba(0, 0, 0, 0)); color: #f4efe4; }  /* pair-ok: over a dark picture */
+.mgx.mgx--photo-full { display: block; }  /* not the 1.26.4 short-landscape window grid (the head row would sit under the gauges) */
+.mgx.mgx--photo-full > .mgx-head { display: flex; }
+.mgx.mgx--photo-full .mgx-head b { color: #f4efe4; text-shadow: 0 1px 2px #000; }  /* pair-ok */
+.mgx.mgx--photo-full .mgx-close { background: rgba(0, 0, 0, 0.5); color: #f4efe4; border-color: rgba(255, 255, 255, 0.45); }  /* pair-ok */
+.mgx.mgx--photo-full .mgx-help { position: absolute; z-index: 3; top: 58px; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); box-sizing: border-box; height: calc(2.9em + 6px); margin: 0; padding: 3px 10px; border-radius: 6px; background: rgba(0, 0, 0, 0.5); color: #ece6da; font-size: 13px; line-height: 1.45; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; text-overflow: clip; cursor: pointer; }  /* pair-ok: 1.29.0 two lines in a fixed box, never 「…」 (P46) */
+.mgx.mgx--photo-full .mgx-help.mgx-help--open { height: auto; display: block; -webkit-line-clamp: unset; }
+.mgx.mgx--photo-full .mgx-body { position: absolute; inset: 0; margin: 0; padding: 0; max-height: none; overflow: hidden; }
+.mgx.mgx--photo-full .mgx-photo { position: absolute; inset: 0; display: block; }
+.mgx.mgx--photo-full .mgx-photo-view { position: absolute; inset: 0; width: auto !important; height: auto; aspect-ratio: auto; border: 0; border-radius: 0; grid-row: auto; }
+.mgx.mgx--photo-full .mgx-photo-meter { top: 108px; right: max(12px, env(safe-area-inset-right)); bottom: auto; font-size: 13px; }
+.mgx.mgx--photo-full .mgx-photo-read { position: absolute; z-index: 3; top: 108px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 120px); height: auto; margin: 0; overflow: visible; }
+.mgx.mgx--photo-full .mgx-photo-read span { background: rgba(0, 0, 0, 0.6); }  /* pair-ok */
+.mgx.mgx--photo-full .mgx-msg { position: absolute; z-index: 3; left: 0; right: 0; bottom: 196px; margin-inline: auto; transform: none; width: fit-content; max-width: calc(100% - 24px); height: auto; margin-block: 0; padding: 4px 12px; border-radius: 6px; background: rgba(0, 0, 0, 0.62); color: #f4efe4; overflow: visible; }  /* pair-ok: centred by margins (the line's 'in' animation moves it with transform) */
+.mgx.mgx--photo-full .mgx-msg:empty { display: none; }
+.mgx.mgx--photo-full .mgx-photo-pad { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; width: auto; margin: 0; padding: 18px max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "stick gauges shutter"; align-items: end; gap: 12px; background: linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.5)); pointer-events: none; }  /* pair-ok */
+.mgx.mgx--photo-full .mgx-photo-pad > * { pointer-events: auto; }
+.mgx.mgx--photo-full .mgx-photo-stick { grid-area: stick; background-color: rgba(16, 16, 16, 0.38); }  /* pair-ok: see-through over the picture */
+.mgx.mgx--photo-full .mgx-photo-knob { opacity: 0.9; }
+.mgx.mgx--photo-full .mgx-photo-gauges { grid-area: gauges; align-self: end; padding: 6px 10px; border-radius: 8px; background: rgba(0, 0, 0, 0.5); color: #ece6da; }  /* pair-ok */
+.mgx.mgx--photo-full .mgx-photo-shutter { grid-area: shutter; min-height: 64px; min-width: 104px; opacity: 0.94; }
+.mgx.mgx--photo-full .mgx-next { position: absolute !important; z-index: 4; left: 50%; top: auto; bottom: max(22px, env(safe-area-inset-bottom)); margin: 0 !important; transform: translateX(-50%); }
+/* 1.29.0 (鏡屋, director notes): the guide fades as it gets close (inline opacity), both right = green + one pulse; the good shot is held like a
+   print (the rest dark) until 「次へ」; a timed shot darkens and pulses the edge, with the seconds left */
+.mgx.mgx--photo-full .mgx-photo-read span { transition: opacity 0.25s; }
+.mgx.mgx--photo-full.mgx--photo-ready .mgx-photo-frame { border-color: #8fe0a0; animation: mgx-ready-pulse 0.6s ease-out 1; }  /* pair-ok */
+@keyframes mgx-ready-pulse { 0% { box-shadow: 0 0 0 0 rgba(143, 224, 160, 0.85); } 100% { box-shadow: 0 0 0 18px rgba(143, 224, 160, 0); } }
+.mgx.mgx--photo-full.mgx--photo-shot .mgx-photo-pad, .mgx.mgx--photo-full.mgx--photo-shot .mgx-photo-read, .mgx.mgx--photo-full.mgx--photo-shot .mgx-photo-outline,
+.mgx.mgx--photo-full.mgx--photo-shot .mgx-help, .mgx.mgx--photo-full.mgx--photo-shot .mgx-photo-meter, .mgx.mgx--photo-full.mgx--photo-shot .mgx-photo-edge, .mgx.mgx--photo-full.mgx--photo-shot .mgx-photo-left { visibility: hidden; }
+.mgx.mgx--photo-full.mgx--photo-shot .mgx-photo-frame { border: 6px solid #f4efe4; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.74), 0 8px 28px rgba(0, 0, 0, 0.7); animation: mgx-shot-in 0.7s ease-out 1; }  /* pair-ok: a print */
+@keyframes mgx-shot-in { 0% { box-shadow: 0 0 0 100vmax rgba(255, 255, 255, 0.9); } 100% { box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.74), 0 8px 28px rgba(0, 0, 0, 0.7); } }
+.mgx.mgx--photo-full.mgx--photo-shot .mgx-stamp { display: none; }  /* the print is the reward: no stamp over what was taken */
+.mgx.mgx--photo-full.mgx--photo-shot .mgx-msg { top: auto; bottom: calc(max(22px, env(safe-area-inset-bottom)) + 62px); font-size: 1.15em; padding: 6px 16px; }
+.mgx.mgx--photo-full .mgx-photo-edge { position: absolute; inset: 0; z-index: 2; pointer-events: none; box-shadow: inset 0 0 70px 34px rgba(0, 0, 0, 0.88); animation: mgx-edge 1.3s ease-in-out infinite; }  /* pair-ok */
+.mgx.mgx--photo-full.mgx--photo-low .mgx-photo-edge { box-shadow: inset 0 0 90px 46px rgba(46, 0, 0, 0.92); animation-duration: 0.5s; }  /* pair-ok */
+.mgx.mgx--photo-full.mgx--photo-late .mgx-photo-edge { animation: none; }
+@keyframes mgx-edge { 50% { opacity: 0.5; } }
+.mgx.mgx--photo-full .mgx-photo-left { position: absolute; z-index: 3; top: 170px; left: 50%; transform: translateX(-50%); padding: 2px 8px; border-radius: 6px; background: rgba(0, 0, 0, 0.62); color: #ffd6c8; font-size: 14px; font-weight: 700; }  /* pair-ok */
+.mgx.mgx--photo-full.mgx--photo-late .mgx-photo-shutter { opacity: 0.4; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .mgx.mgx--photo-full .mgx-photo-frame, .mgx.mgx--photo-full .mgx-photo-edge { animation: none !important; } }
+@media (orientation: landscape) {
+  .mgx.mgx--photo-full .mgx-photo-pad { grid-template-columns: auto minmax(0, 1fr) minmax(0, 200px); grid-template-areas: "stick . gauges" "stick . shutter"; }
+  .mgx.mgx--photo-full .mgx-photo-shutter { justify-self: end; }
+  .mgx.mgx--photo-full .mgx-msg { bottom: auto; top: 130px; }
+  .mgx.mgx--photo-full .mgx-help { top: 48px; right: max(100px, env(safe-area-inset-right)); }
+  .mgx.mgx--photo-full .mgx-photo-meter { top: 60px; }
+  .mgx.mgx--photo-full .mgx-photo-read, .mgx.mgx--photo-full .mgx-photo-left { top: 98px; }
+  .mgx.mgx--photo-full .mgx-photo-left { left: max(12px, env(safe-area-inset-left)); transform: none; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .mgx.mgx--photo-full .mgx-head { padding-top: 6px; padding-bottom: 4px; }
+  .mgx.mgx--photo-full .mgx-help { top: 40px; font-size: 12px; }
+  .mgx.mgx--photo-full .mgx-photo-read { top: 86px; font-size: 13px; }
+  .mgx.mgx--photo-full .mgx-photo-left { top: 86px; }
+  .mgx.mgx--photo-full .mgx-photo-meter { top: 58px; }
+  .mgx.mgx--photo-full .mgx-msg { top: 118px; }
+  .mgx.mgx--photo-full .mgx-photo-pad { padding-top: 8px; gap: 8px 12px; }
+  .mgx.mgx--photo-full .mgx-photo-gauges { padding: 4px 8px; gap: 4px; }
+  .mgx.mgx--photo-full .mgx-photo-shutter { min-height: 52px; }
+}
+@media (orientation: landscape) and (max-height: 360px) {
+  .mgx.mgx--photo-full .mgx-help { top: 38px; }
+  .mgx.mgx--photo-full .mgx-photo-read, .mgx.mgx--photo-full .mgx-photo-left { top: 82px; }
+  .mgx.mgx--photo-full .mgx-photo-meter { top: 56px; }
+  .mgx.mgx--photo-full .mgx-msg { top: 112px; }
+}
+
+/* ---- block loading (js/block-loader.js, standard 1.32.0): a full screen over the game, the block's name, a story line, a bar, a button ---- */
+.gf-block-load { position: fixed; inset: 0; z-index: 2600; display: none; align-items: flex-start; justify-content: center; padding: max(16px, 6vh) 16px 16px; background: #0b0f10; color: #eef2ee; overflow: auto; }
+.gf-block-load.on { display: flex; }
+.gf-bl-box { width: min(560px, 100%); display: flex; flex-direction: column; gap: 14px; padding: 22px 24px; border-radius: var(--gf-radius-lg, 16px); background: #161d1f; color: #eef2ee; border: 1px solid #2c3a3c; }
+.gf-bl-kicker { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: 0.06em; color: #f4f0e4; }
+.gf-bl-line { margin: 0; font-size: 17px; line-height: 1.75; color: #dfe6e1; }
+.gf-bl-bar { height: 12px; border-radius: 6px; background: #2a3437; color: #eef2ee; overflow: hidden; }   /* pair-ok */
+.gf-bl-bar i { display: block; height: 100%; width: 0; background: var(--accent2); transition: width 0.2s; }   /* pair-ok */
+.gf-bl-status { margin: 0; min-height: 1.5em; font-size: 15px; color: #c9d3cd; }
+.gf-bl-go { align-self: center; min-width: 200px; min-height: 48px; font-size: 18px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .gf-block-load { padding-top: 12px; }
+  .gf-bl-box { gap: 8px; padding: 14px 18px; }
+  .gf-bl-kicker { font-size: 18px; }
+  .gf-bl-line { font-size: 15px; line-height: 1.6; }
 }

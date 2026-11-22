@@ -1,4 +1,4 @@
-/* game-kit 5bb24a6d: js/phone-play.js — edit in game-kit and run tools/kit-sync.js */
+/* game-kit f89b1fcd: js/phone-play.js — edit in game-kit and run tools/kit-sync.js */
 // Phone play (standard 1.21.0, 札の家 ドット版 一人称, the user's phone play 2026-11-21:
 // 「携帯で行う場合は横でのプレイを推奨にしたほうが良い」「メッセージや通知で領域を使いすぎているのでタスクなどは携帯の場合は常時表示をやめたほうが良い」
 // 「可能なら携帯の場合に全画面表示できると良い」).
@@ -26,7 +26,7 @@ body.gf-phone #hud-left #guide[data-open] .sg-card,body.gf-phone.gf-goal-open #h
 body.gf-phone.gf-playing #gf-goal-chip{display:flex;position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:calc(env(safe-area-inset-left,0px) + 10px);z-index:31;align-items:center;gap:6px;min-height:44px;min-width:44px;padding:6px 12px;font-size:15px}
 body.gf-phone.gf-playing #gf-goal-chip.gf-new::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--gf-accent,#e0a040)}
 body.gf-reading #gf-goal-chip{visibility:hidden!important}
-body.gf-phone:has(.mgx) #gf-goal-chip,body.gf-phone:has(.wm-layer:not(.wm-warm)) #gf-goal-chip,body.gf-phone:has(.mgx) #hud-left,body.gf-phone:has(.wm-layer:not(.wm-warm)) #hud-left{visibility:hidden!important}   /* 1.26.3: not over a mini game or a window (五人分の朝: the chip sat on the 報告書 title at 390x844) */
+body.gf-phone:has(.mgx) #gf-goal-chip,body.gf-phone:has(#mg-custom) #gf-goal-chip,body.gf-phone:has(.wm-layer:not(.wm-warm)) #gf-goal-chip,body.gf-phone:has(.mgx) #hud-left,body.gf-phone:has(#mg-custom) #hud-left,body.gf-phone:has(.wm-layer:not(.wm-warm)) #hud-left{visibility:hidden!important}   /* 1.26.3: not over a mini game or a window (五人分の朝: the chip sat on the 報告書 title at 390x844) */
 body.gf-phone .tl-lane>.tl-item~.tl-item{display:none}
 body.gf-phone.gf-playing.gf-portrait .tl-lane{margin-top:calc(env(safe-area-inset-top,0px) + 56px)}   /* below the 目的 chip */
 body.gf-phone.gf-landscape #say{max-width:var(--gf-say-w,60vw)!important;font-size:14px;line-height:1.55}
