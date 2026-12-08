@@ -720,6 +720,10 @@ export default function story(ext) {
     addEventListener('keydown', (e) => { if (lvl() === 4 && (e.code === 'Space' || e.code === 'KeyE')) { gripKey = true; e.preventDefault(); } });
     addEventListener('keyup', (e) => { if (e.code === 'Space' || e.code === 'KeyE') gripKey = false; });
     c.hudStressHooks && c.hudStressHooks.push((onOff) => { el('hk-night').hidden = !onOff; });
+    // the films over the whole screen (the dark edge of fear, the futon, the face) are drawn once behind the title: at its first frame in play the
+    // edge of fear held the picture for 1-3 s, just as she was first seen
+    c.warmSteps.push(async ({ frames }) => { for (const id of ['gf-fear', 'hk-dark', 'hk-jump']) { const e = document.getElementById(id); if (!e) continue; const h = e.hidden, st0 = e.getAttribute('style');
+      e.hidden = false; e.style.cssText += ';opacity:0.012 !important;z-index:99999;pointer-events:none;animation:none'; await frames(4); e.hidden = h; if (st0 == null) e.removeAttribute('style'); else e.setAttribute('style', st0); } });
     c.warmImages = [...(c.warmImages || []), 'assets/photos/face.webp', 'assets/photos/salt-scene.webp', 'assets/photos/encounter.webp'];
     // tests (window.__gf when ?qa / ?debug): jump the night or the ride, read the state
     if (window.__gf || c.qa || c.debug) window.__hk = { st, nightClock, applyStage, skipNight: () => { st.night = NIGHT_SEC - 0.1; }, skipRide: () => { st.ride = RIDE_SEC - 0.1; }, ride: () => ({ ride: st.ride, curse: st.curse }), H: () => H, V: () => V, X: () => X, kw, setFuton, showLoop, dying: () => dying };
