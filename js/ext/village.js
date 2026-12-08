@@ -260,10 +260,13 @@ export function dressVillage(ctx) {
   // the straw shed by the gate (a hiding place, plan.hides H_GATESHED)
   { const g = hut(-3.3, -20.6, 2.0, 1.2, Math.PI / 2); for (let i = 0; i < 3; i++) cyl(0.3, 0.32, 0.7, M.straw, 0, 0.35, -0.2 + i * 0.01, 8, g).position.x = -0.6 + i * 0.6; }
   // signs on the road (text is HTML-free canvas, never inside generated pictures)
-  const sign = (lines, x, z, ry, w = 1.1) => { const g = new THREE.Group(); cyl(0.04, 0.04, 1.6, M.darkWood, 0, 0.8, 0, 6, g); const p = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.45), new THREE.MeshStandardMaterial({ map: canvasTexture(lines, { w: 512, h: 230, bg: '#2c2621', fg: '#e8e0c8', border: '#55493c' }), roughness: 0.9, side: THREE.DoubleSide })); p.position.set(0, 1.5, 0.03); g.add(p); return at(g, x, 0, z, ry); };
-  sign(['← 祖父の家'], 3.6, 18.5, -Math.PI / 2);
-  sign(['社 →'], 3.6, -10.0, -Math.PI / 2, 0.9);
-  sign(['夕霧商店 ←'], 3.6, -15.0, -Math.PI / 2);
+  // each has two written faces, one for each way along the road, and its arrow is right from both (seen from behind, the one sheet was mirror-written and its arrow pointed along the road)
+  const sign = (front, back, x, z, w = 1.1) => { const g = new THREE.Group(); cyl(0.04, 0.04, 1.6, M.darkWood, 0, 0.8, 0, 6, g); box(w + 0.04, w * 0.45 + 0.04, 0.1, M.darkWood, 0, 1.5, 0, g);
+    [front, back].forEach((t, i) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.45), new THREE.MeshStandardMaterial({ map: canvasTexture([t], { w: 512, h: 230, bg: '#2c2621', fg: '#e8e0c8', border: '#55493c' }), roughness: 0.9 })); p.position.set(0, 1.5, i ? -0.054 : 0.054); p.rotation.y = i ? Math.PI : 0; g.add(p); });
+    return at(g, x, 0, z, 0); };
+  sign('← 祖父の家', '祖父の家 →', 3.6, 18.5);
+  sign('社 →', '← 社', 3.6, -10.0, 0.9);
+  sign('← 夕霧商店', '夕霧商店 →', 3.6, -15.0);
 
   // jizo: the south one by the house, the one on the village border (seen from the van)
   const jizo = (x, z, s = 1, ry = 0) => { const g = new THREE.Group(); box(0.6, 0.3, 0.5, M.stone, 0, 0.15, 0, g); cyl(0.2, 0.26, 0.55, M.stone, 0, 0.58, 0, 10, g); const h = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), M.stone); h.position.y = 0.98; g.add(h); const bib = new THREE.Mesh(new THREE.ConeGeometry(0.27, 0.3, 10, 1, true), M.red); bib.position.y = 0.72; g.add(bib); g.scale.setScalar(s); addCol(x - 0.35 * s, z - 0.3 * s, x + 0.35 * s, z + 0.3 * s); return at(g, x, 0, z, ry); };

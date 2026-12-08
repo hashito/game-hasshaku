@@ -66,6 +66,7 @@ export default function story(ext) {
     try {
       for (let i = 0; i < STAGE_SKY.length; i++) {
         Object.defineProperty(c.prog, 'index', { get: () => i, configurable: true }); applyStage();
+        if (i === 4) { handPrints(); if (H) H.root.visible = true; }   // what only the ride shows: the hands on the glass (0.3 s at their first frame when made then) and she at the window
         // the flashlight on and off (F): a light appearing / disappearing changes every lit program
         for (const on of [false, true]) { if (light) light.visible = on; await warm(); }
         report((i + 1) / STAGE_SKY.length, '村を準備中…');
