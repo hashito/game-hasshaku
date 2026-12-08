@@ -763,7 +763,7 @@ export default function story(ext) {
   });
   ext.on('doc:read', ({ id }) => {
     const recs = ['N_LETTER', 'N_PHOTO', 'N_DIARY'];
-    if (recs.includes(id)) { const n = recs.filter((d) => ctx.state.docsRead.includes(d)).length; ctx.ui.toast(`記録 ${n} / 3`); if (n === 1) setTimeout(() => say(T.hints.records, 6), 1200); }
+    if (recs.includes(id)) { const n = recs.filter((d) => ctx.state.docsRead.includes(d)).length; for (const k of [1, 2]) if (k < n) ctx.lane.model.remove(`hk-rec${k}`); ctx.lane.push({ kind: 'toast', text: `記録 ${n} / 3`, key: `hk-rec${n}` }); if (n === 1) setTimeout(() => say(T.hints.records, 6), 1200); }
   });
   ext.on('item:pickup', ({ id }) => { if (id === 'I_OFUDA') say('Ｋさんの札は二枚。一枚を戸に、もう一枚を手元に。', 5); });
 

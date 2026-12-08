@@ -109,3 +109,7 @@ body:not(.touch) .hk-grip::after { content: "（Space・E）"; font-size: 12px; 
 @media (min-height: 500px) { .gf-talk-choices:has(> :nth-child(4)) { flex-direction: column; align-items: stretch; gap: 8px; margin-top: 6px; } .gf-talk-choices:has(> :nth-child(4)) .gf-talk-choice { text-align: left; } }
 @media (max-height: 499px) { .gf-talk:has(> .gf-talk-choices) > .gf-talk-img { display: none; } }
 body.hk-riding #prompt { display: none; }
+/* in the van there is nothing to walk to: the stick and the action buttons go, the panel's own button stays (they showed through it on phones) */
+body.hk-riding #touch #t-stick, body.hk-riding #touch #t-buttons, body.hk-riding #hk-light { display: none !important; }
+/* on its side a phone has the action column at the right edge: the night panel stands beside it */
+@media (max-height: 499px) { body.touch #hk-night { margin-right: 66px; } }

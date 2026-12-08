@@ -539,7 +539,7 @@ export function dressVillage(ctx) {
         }
       };
       const priceTex = canvasTexture([''], { w: 512, h: 32, bg: '#ece6d4' });
-      { const c2 = priceTex.image.getContext('2d'); c2.fillStyle = '#7a2a20'; c2.font = '600 20px serif'; for (let i = 0; i < 7; i++) c2.fillText(`${pick([98, 128, 150, 198, 240, 380, 680])}円`, 12 + i * 70, 23, 62); priceTex.needsUpdate = true; }
+      { const c2 = priceTex.image.getContext('2d'); c2.fillStyle = '#7a2a20'; c2.font = '600 20px serif'; c2.textAlign = 'left'; for (let i = 0; i < 7; i++) c2.fillText(`${pick([98, 128, 150, 198, 240, 380, 680])}円`, 12 + i * 70, 23); priceTex.needsUpdate = true; }
       const priceM = new THREE.MeshStandardMaterial({ map: priceTex, roughness: 1 });
       const goodsShelf = (w, h, d, levels, x, z, ry) => {
         const g = new THREE.Group(); at(g, x, 0, z, ry, goods);
@@ -714,7 +714,7 @@ export function dressVillage(ctx) {
   // pickups are the kit's item models (items / docs "kind", resting on their "y"); the gate notice stands upright on its post
   for (const o of world.interactables) {
     const ui = o.userData && o.userData.interact;
-    if (ui && ui.kind === 'doc' && ui.id === 'N_NOTICE') { o.rotation.x = Math.PI / 2; o.scale.setScalar(1.1); o.position.z = -23.74; }
+    if (ui && ui.kind === 'doc' && ui.id === 'N_NOTICE') { o.rotation.x = Math.PI / 2; o.scale.setScalar(1.1); o.position.z = -23.764; }
   }
   // every plain material gets a light texture from the shared catalog (Issue #4: "put a texture on basically everything"): world-space
   // (triplanar) mapping, so the boxes and cylinders need no UVs; the colour stays as a tint

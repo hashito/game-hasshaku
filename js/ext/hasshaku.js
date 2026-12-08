@@ -33,6 +33,7 @@ export function makeHasshaku(o = {}) {
   if (head) { hat.position.set(0, 0.105, -0.005); hat.rotation.x = 0.08; head.add(hat); }
   else { hat.position.y = HEIGHT + 0.02; root.add(hat); }
   // the long off-white dress, from the waist to the ankles (the standard skirt stops at the knee); legs move inside it
+  const K = HEIGHT / 1.66;   // drawn for a person of 1.66 m: without this the dress ended at her hips, under a second, knee-length skirt
   const dressMat = new THREE.MeshStandardMaterial({ color: 0xd8d5c4, roughness: 0.95, side: THREE.DoubleSide });
   const prof = [[0.095, 1.2], [0.118, 1.12], [0.15, 1.05], [0.19, 0.99], [0.21, 0.92], [0.25, 0.6], [0.3, 0.3], [0.33, 0.1], [0.34, 0.06]].map(([r, y]) => new THREE.Vector2(r, y));
   const dressGeo = new THREE.LatheGeometry(prof, 32);
@@ -40,7 +41,7 @@ export function makeHasshaku(o = {}) {
   for (let i = 0; i < dp.count; i++) { const x = dp.getX(i), z = dp.getZ(i), y = dp.getY(i), a = Math.atan2(z, x), k = 1 + Math.sin(a * 11 + y * 3) * 0.035 * (1 - y); dp.setX(i, x * k); dp.setZ(i, z * k); }
   dressGeo.computeVertexNormals();
   const dress = new THREE.Mesh(dressGeo, dressMat); dress.name = 'dress'; dress.castShadow = true;
-  dress.scale.set(1, 1, 0.82); root.add(dress);
+  dress.scale.set(K, K, K * 0.86); root.add(dress);
   root.traverse((m) => { if (m.isMesh && m.name !== 'blob') m.castShadow = true; });
   // the haze she stands in (feedback 2026-11-01 "モヤがかかってる感じ"): soft pale puffs around the body from the hem to the hat, drifting
   // slowly upwards and breathing in and out; they move with her and fade in the fog like she does
@@ -135,7 +136,7 @@ export function hasshakuLook() {
       const k = duckAt(root, S, st.pos, st.floorY || 0), B = c.bones;
       if (B && B.waist && k > 0) { B.waist.rotation.x += 1.3 * k; B.chest.rotation.x += 0.42 * k; B.neck.rotation.x -= 0.3 * k; B.head.rotation.x -= 0.35 * k; B.base.position.y = -0.1 * k; B.shL.rotation.x -= 1.6 * k; B.shR.rotation.x -= 1.75 * k; }
       else if (B && B.base) B.base.position.y = 0;
-      h.haze.scale.y = 1 - 0.4 * k; if (S.hair === undefined) S.hair = root.getObjectByName('hair') || null; if (S.hair) S.hair.rotation.x = -0.75 * k;   // the hair and the arms hang straight down
+      h.dress.scale.y = (HEIGHT / 1.66) * (1 - 0.2 * k); h.haze.scale.y = 1 - 0.4 * k; if (S.hair === undefined) S.hair = root.getObjectByName('hair') || null; if (S.hair) S.hair.rotation.x = -0.75 * k;   // the hair and the arms hang straight down
       if (c.bones && c.bones.head) c.bones.head.rotation.z += Math.sin(S.t * 0.9) * 0.12 + (st.state === 'chase' ? 0.22 : 0.06);
     },
     respawn() {},
