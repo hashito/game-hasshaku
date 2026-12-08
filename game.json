@@ -2,7 +2,7 @@
   "id": "hasshaku",
   "title": "八尺様 ― 境の夜",
   "subtitle": "朝まで、誰の声にも返事をしてはいけない",
-  "version": "1.6.3",
+  "version": "1.7.0",
   "standard": "1.14",
   "theme": "dark-industrial hasshaku",
   "preset": {
@@ -145,7 +145,8 @@
   "portraits": {
     "祖父": "assets/photos/ph-grandpa.webp",
     "Ｋさん": "assets/photos/ph-k.webp",
-    "店のおばさん": "assets/photos/ph-lady.webp"
+    "店のおばさん": "assets/photos/ph-lady.webp",
+    "母の声": "assets/photos/ph-phone-call.webp"
   },
   "copy": {
     "ok": [

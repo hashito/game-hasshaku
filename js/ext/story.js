@@ -103,7 +103,7 @@ export default function story(ext) {
     kicker: 'HASSHAKU ／ A FIRST-PERSON FOLK HORROR',
     tagline: '祖父に頼まれた、夕暮れの買い物。店までの地図をたどった帰り道で、見てはいけないものを見た。',
     meta: '五つの段階 ・ 約25分 ・ PC・スマートフォン ・ ヘッドホン推奨',
-    note: '怪異の姿、追われて捕まる場面、驚かせる表現があります（設定の「おだやか」で弱められます）。ネット怪談「八尺様」を題材にした創作です。',
+    note: '怪異の姿、追われて捕まる場面、驚かせる表現があります（設定の「おだやか」で弱められます）。ネット怪談「八尺様」を題材にした創作です。声：VOICEVOX（ちび式じい・東北イタコ・もち子さん・冥鳴ひまり・四国めたん）',
   });
   ext.registerPersist('hasshaku', {
     serialize: () => ({ seen: st.seen, genkan: st.genkan, zashiki: st.zashiki, morning: st.morning, gate: st.gate, deaths: st.deaths, played: st.played, ...Object.fromEntries(Object.keys(extraState()).map((k) => [k, st[k]])) }),

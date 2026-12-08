@@ -91,12 +91,12 @@
  },
  "ph-charm": {
   "file": "assets/photos/ph-charm.webp",
-  "bytes": 122006,
+  "bytes": 132844,
   "size": "1080x739",
   "quality": 80,
   "model": "flux1-dev-fp8 (ComfyUI, local)",
-  "seed": 357014987,
-  "prompt": "A small plain white cotton pouch sewn shut with thick uneven red thread, the size of a palm, resting on a folded faded indigo cloth, a few grains of coarse salt beside it, close-up, dim warm light, dark wood behind, shallow depth of field, rural Japan in 2008, realistic photo, 35mm film snapshot, natural colours, no text, no letters, no writing, no signs, no logos, no labels"
+  "seed": 357016000,
+  "prompt": "A small plain white cotton pouch tied tightly shut with an old red cord, the size of a palm, resting on a folded faded indigo cloth, a few grains of coarse salt beside it, close-up, dim warm light, dark wood behind, shallow depth of field, rural Japan in 2008, realistic photo, 35mm film snapshot, natural colours, no text, no letters, no writing, no signs, no logos, no labels"
  },
  "ph-chest": {
   "file": "assets/photos/ph-chest.webp",
@@ -142,6 +142,24 @@
   "model": "flux1-dev-fp8 (ComfyUI, local)",
   "seed": 980921179,
   "prompt": "An old cloth-bound notebook lying open on a small weathered wooden desk inside a dim wooden roadside shrine, yellowed pages with faint brush handwriting that is blurred and illegible, dust in the light from the open doorway, rural Japan in 2008, realistic photo, 35mm film snapshot, natural colours, no text, no letters, no writing, no signs, no logos, no labels"
+ },
+ "ph-ending-loop": {
+  "file": "assets/photos/ph-ending-loop.webp",
+  "bytes": 120204,
+  "size": "1080x739",
+  "quality": 76,
+  "model": "flux1-dev-fp8 (ComfyUI, local)",
+  "seed": 812730808,
+  "prompt": "The front entrance of an old Japanese farmhouse at dusk seen from outside, the wooden sliding door half open, dim warm light inside, the unclear dark figure of an old man sitting on the raised floor far inside, a travel bag standing alone on the stone step, very still, uneasy, rural Japan in 2008, realistic photo, 35mm film snapshot, natural colours, no text, no letters, no writing, no signs, no logos, no labels"
+ },
+ "ph-ending-mother": {
+  "file": "assets/photos/ph-ending-mother.webp",
+  "bytes": 93642,
+  "size": "1080x739",
+  "quality": 80,
+  "model": "flux1-dev-fp8 (ComfyUI, local)",
+  "seed": 886072426,
+  "prompt": "Close-up of the hand of a middle-aged woman firmly gripping the wrist of a young person who is still sitting inside an old van, the sliding side door open, bright white early morning light and an empty town parking lot outside, only hands and sleeves in the picture, no faces, tense and tender, rural Japan in 2008, realistic photo, 35mm film snapshot, natural colours, no text, no letters, no writing, no signs, no logos, no labels"
  },
  "ph-ending-shoes": {
   "file": "assets/photos/ph-ending-shoes.webp",
@@ -377,6 +395,24 @@
   "seed": 208692695,
   "prompt": "A large clear plastic bag of coarse white sea salt lying on a worn wooden worktable in an old Japanese farmhouse kitchen, the bag folded over at the top, a small wooden scoop beside it, blank bag with nothing printed, dim evening light from a small window, rural Japan in 2008, realistic photo, 35mm film snapshot, natural colours, no text, no letters, no writing, no signs, no logos, no labels"
  },
+ "ph-sawa": {
+  "file": "assets/photos/ph-sawa.webp",
+  "bytes": 129950,
+  "size": "1080x739",
+  "quality": 76,
+  "model": "flux1-dev-fp8 (ComfyUI, local)",
+  "seed": 60779148,
+  "prompt": "A shallow narrow stream with stepping stones behind a Japanese mountain village in thick grey morning fog, tall pale reeds along the far bank with one dark gap pushed open between them, wet stones, cold light, silent, no people, rural Japan in 2008, realistic photo, 35mm film snapshot, natural colours, no text, no letters, no writing, no signs, no logos, no labels"
+ },
+ "ph-sawa-jizo": {
+  "file": "assets/photos/ph-sawa-jizo.webp",
+  "bytes": 107174,
+  "size": "1080x739",
+  "quality": 80,
+  "model": "flux1-dev-fp8 (ComfyUI, local)",
+  "seed": 578107153,
+  "prompt": "A small weathered moss-covered stone Jizo statue standing upright again beside a shallow stream in morning fog, wet mud on one side of it, one small muddy child sneaker placed at its feet, tall pale reeds behind, no people, rural Japan in 2008, realistic photo, 35mm film snapshot, natural colours, no text, no letters, no writing, no signs, no logos, no labels"
+ },
  "ph-shed": {
   "file": "assets/photos/ph-shed.webp",
   "bytes": 120112,
@@ -412,6 +448,15 @@
   "model": "flux1-dev-fp8 (ComfyUI, local)",
   "seed": 765445308,
   "prompt": "View from the back seat of an old van through the side window on a misty country road in the early morning, strong motion blur, outside the window a very tall pale figure in a long white dress and a white wide-brimmed hat keeps pace with the car, blurred and indistinct, no face visible, the window glass with water drops, rural Japan in 2008, realistic photo, 35mm film snapshot, natural colours, no text, no letters, no writing, no signs, no logos, no labels"
+ },
+ "ph-watch": {
+  "file": "assets/photos/ph-watch.webp",
+  "bytes": 114050,
+  "size": "1080x739",
+  "quality": 76,
+  "model": "flux1-dev-fp8 (ComfyUI, local)",
+  "seed": 308694755,
+  "prompt": "An old small ladies mechanical wristwatch with a round plain cream dial and a worn brown leather strap lying on a folded faded indigo cloth, close-up, dim warm light, dark wood behind, shallow depth of field, rural Japan in 2008, realistic photo, 35mm film snapshot, natural colours, no text, no letters, no writing, no signs, no logos, no labels"
  },
  "ph-window-shadow": {
   "file": "assets/photos/ph-window-shadow.webp",
