@@ -100,6 +100,23 @@ export function createExtras(h) {
     if (!st.jizo && inReeds(p) && st.reedsT <= 0) { st.reedsT = 3; ctx.die('reeds'); }
   }
 
+  // ---- 表の道: once the phone is off she crosses the road ahead, from the shop to the shrine. Standing still lets her go by; walking on, her eyes are open.
+  // This is the first time she is seen in the morning (the kit's scripted encounter came from the shrine at 1 m/s, and a player who simply walked on never
+  // saw her). With the phone answered she is behind you already, and the stream has its own voice
+  let crossT = 0;
+  function updateCross(dt, p) {
+    const m = monster(); if (!m || !ctx.monsters) return;
+    if (!st.fired.includes('x0')) {
+      if (st.phone !== 'off' || Math.abs(p.x - 0.5) > 4.5 || p.z > 3.6 || p.z < -5 || (ctx.fxState && ctx.fxState.chasing)) return;
+      st.fired.push('x0'); ctx.monsters.place(undefined, { x: -7.2, z: -11.2 }, 'idle'); ctx.monsters.lure({ x: 11, z: -10.2 }, { block: 20, ignoreWithin: 0 });
+      snd.po({ vol: 0.35, pan: -0.3 }); crossT = 0; setTimeout(() => lvl() === 3 && say(T.cross.ahead, 6, { urgent: true }), 900); return;
+    }
+    if (st.fired.includes('x1')) return;
+    crossT += dt; if (p.z < -2.6) m.ai.blockNotice = 0;   // walked on
+    if (m.ai.state === 'chase') { st.fired.push('x1'); return; }
+    if (m.ai.pos.x > 5 || crossT > 22) { st.fired.push('x1'); if (p.z > m.ai.pos.z) say(T.cross.gone, 6, { urgent: true }); }
+  }
+
   // ---- the bell: it has no clapper; it rings when she is near (in the night with each thing at the door, in the van just before each thing at the glass)
   let bellT = 0;
   X.bell = (vol = 0.35) => { if (X.keep !== 'bell') return; snd.bell({ vol }); if (!st.bellSaid) { st.bellSaid = true; say(T.bell_near, 3.5); } };
@@ -139,7 +156,7 @@ export function createExtras(h) {
     if (dS < 40 && V.stream) V.stream.flow(t);
     snd.stream(clampK(1 - dS / 22) * (ctx.data.plan.rooms.find((r) => r.id === ctx.state.room)?.kind === 'outdoor' ? 1 : 0.2));
     if (lvl() !== 3) return;
-    if (st.morning && done('T_KEY')) updateSawa(dt, p);
+    if (st.morning && done('T_KEY')) { updateSawa(dt, p); updateCross(dt, p); }
     if (st.morning && done('T_KEY') && ctx.state.room === 'O_FRONT' && !st.phone && !(ctx.fxState && ctx.fxState.chasing)) X.phone();
     updateBell(dt);
   };

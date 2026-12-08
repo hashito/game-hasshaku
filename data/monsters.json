@@ -24,7 +24,7 @@
    },
    "route": "village_loop",
    "nearAttack": {
-    "room": "O_ROAD",
+    "room": "SHOP_DOMA",
     "from": {
      "room": "O_SHRINE"
     },

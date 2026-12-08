@@ -680,6 +680,7 @@ export default function story(ext) {
     const uiSay = c.ui.say.bind(c.ui);
     let noKeyUntil = 0;
     c.ui.say = (html, sec, o) => {
+      if ((lvl() === 2 || lvl() === 4) && /^道が分からなければ/.test(String(html).replace(/<[^>]+>/g, ''))) return undefined;   // shut in the room, sitting in the van: there is no way to lose
       const now = performance.now(), at = lvl(); o = { still: () => performance.now() - now < 11000 && lvl() === at, ...(o || {}) };   // a thought whose moment has passed is not said (1.7.0: 「木戸が重い」 was still coming up in the next stage)
       if (html === NO_GATE_KEY) noKeyUntil = now + 8000;
       else if (now < noKeyUntil && chaseHints.has(html)) return undefined;

@@ -88,8 +88,8 @@ try {
   await run(`const q = hk.V().parts.peelAt[0]; g.teleport({ x: q.x, z: 4.6, yaw: 0 }); g.fp.pitch = 0;`); await frames(6);
   expect((await G('g.target && g.target.kind')) === 'hk-paper', 'the loose sheet can be used'); await shot('03b_peel'); await p.key('KeyE'); await sleep(300);
   expect(await G('!hk.st.peel[0]'), '[E] presses the sheet back');
-  await run('hk.setFuton(true);'); const n0 = await G('hk.st.night'); await sleep(2000); const n1 = await G('hk.st.night'); await shot('03c_futon'); await p.key('KeyE'); await sleep(200);
-  expect(n1 - n0 > 2.4 && !(await G('!!hk.st.futon')), `the futon: the night runs faster (${(n1 - n0).toFixed(1)} s in 2 s) and [E] gets out`);
+  const b0 = await G('hk.st.night'); await sleep(2000); const base = (await G('hk.st.night')) - b0; await run('hk.setFuton(true);'); const n0 = await G('hk.st.night'); await sleep(2000); const n1 = await G('hk.st.night'); await shot('03c_futon'); await p.key('KeyE'); await sleep(200);
+  expect(n1 - n0 > base * 1.6 && !(await G('!!hk.st.futon')), `the futon: the night runs faster (${base.toFixed(1)} -> ${(n1 - n0).toFixed(1)} s in 2 s) and [E] gets out`);
   // the bag of salt: the first death is forgiven, the second is not
   await run(`g.state.inv.push('I_CHARM'); window.__hkSalt = true; hk.st.dark.NW = 1.349;`); await sleep(900);
   expect(!(await deathText()) && (await G("hk.st.saltUsed && !g.state.inv.includes('I_CHARM') && hk.st.dark.NW < 0.2")), 'the bag of salt goes instead, once');
@@ -108,6 +108,12 @@ try {
   await run(`hk.st.morning = true; window.__gfChoice = 'keep'; if (!g.state.tasks.includes('T_KEY')) g.completeTask('T_KEY', { quiet: true });`); await closeUi();
   await run(`g.teleport({ x: -2, z: 8, yaw: 0 });`); await sleep(900);
   expect((await G('hk.st.phone')) === 'off', 'the phone rings on the road in front of the house and can be turned off');
+  // with the phone off she crosses the road ahead: standing still lets her go by into the shrine
+  await run('g.setFloor(0, { x: 0.5, z: 3, yaw: 0 });'); await sleep(1500);
+  expect(await G("hk.st.fired.includes('x0') && g.monsters.list[0].ai.active"), 'on the front road she crosses ahead'); await shot('04b_cross');
+  for (let i = 0; i < 60 && !(await G("hk.st.fired.includes('x1')")); i++) await sleep(500);
+  expect(await G("hk.st.fired.includes('x1') && g.monsters.list[0].ai.pos.x > 4 && !hk.dying()"), 'standing still: she goes by');
+  await run('g.setFloor(0, { x: -1, z: 5, yaw: 0 });');
   await run(`hk.st.phone = null; window.__gfChoice = 'open';`); await sleep(900);
   expect(await G("hk.st.phone === 'answered' && g.monsters.list[0].ai.state.match(/chase|seek/)"), 'answering it brings her');
   await run(`window.__gf.modules.monsterStd.drive('reset');`);
