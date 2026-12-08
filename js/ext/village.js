@@ -44,6 +44,15 @@ function newsTexture() {
   g.strokeStyle = 'rgba(60,50,34,.28)'; g.beginPath(); g.moveTo(384, 0); g.lineTo(386, 560); g.moveTo(0, 282); g.lineTo(768, 279); g.stroke();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
+// a light that goes on and off without changing how many lights there are: the number is part of every shader, so a lamp made visible mid-play
+// built all of them again (and the start button waited for five sets of them: 17.5 s). Off it stays visible at intensity 0; l.lit switches it
+export function steady(l, on = true) {
+  let k = l.intensity, lit = on;
+  Object.defineProperty(l, 'intensity', { configurable: true, get: () => (lit ? k : 0), set: (v) => { k = v; } });
+  Object.defineProperty(l, 'lit', { configurable: true, get: () => lit, set: (v) => { lit = !!v; } });
+  l.visible = true; return l;
+}
+
 export function canvasTexture(lines, o = {}) {
   const w = o.w || 512, h = o.h || 256, c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d');
@@ -648,6 +657,7 @@ export function dressVillage(ctx) {
       box(0.13, 0.15, 0.05, M.brass, 0, 0.89, 0.07, L); const sh = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.009, 6, 12, Math.PI), iron); sh.position.set(0, 0.965, 0.07); L.add(sh); }
     // the notice (N_NOTICE, the kit's paper) is pinned on a board of its own in front of the post
     box(0.46, 0.5, 0.05, M.wood, -2.8, 1.43, -23.79);
+    box(0.46, 0.03, 0.08, M.wood, -2.8, 1.163, -23.75);   // its little ledge
   }
   // the far road beyond the wall: a plain bar closes it until the ride (the plan's wall still keeps the player in; the bar shows why), story.js takes it away in L5
   { const g = new THREE.Group(); at(g, 0.5, 0, -46.3); api.parts.roadBar = g; for (const x of [-3.7, 3.7]) box(0.14, 1.05, 0.14, M.darkWood, x, 0.52, 0, g);
@@ -666,8 +676,8 @@ export function dressVillage(ctx) {
       hole.position.set(1.37, 1.05, -34.2); hole.rotation.y = Math.PI / 2; bd.add(hole);
       box(0.04, 1.3, 0.95, mat(0x3a514a, { metalness: 0.5, roughness: 0.35 }), 1.42, 1.05, -33.1, bd);   // the slid-back door
       box(0.35, 0.12, 0.9, M.stone, 1.6, 0.06, -34.2, bd);
-      const inl = new THREE.PointLight(0xffc98a, 3.5, 4, 1.6); inl.position.set(0.9, 1.5, -34.2); bd.add(inl); }
-    const hl = new THREE.SpotLight(0xffe2a4, 30, 30, 0.5, 0.6, 1.2); hl.position.set(0.5, 0.8, -37); hl.target.position.set(0.5, 0, -52); G.add(hl, hl.target); api.parts.vanLight = hl;
+      const inl = new THREE.PointLight(0xffc98a, 3.5, 4, 1.6); inl.position.set(0.9, 1.5, -34.2); G.add(inl); api.parts.vanLamp = steady(inl); }
+    const hl = new THREE.SpotLight(0xffe2a4, 30, 30, 0.5, 0.6, 1.2); hl.position.set(0.5, 0.8, -37); hl.target.position.set(0.5, 0, -52); G.add(hl, hl.target); api.parts.vanLight = steady(hl);
   }
 
   // the map board by the entrance (TH_MAPBOARD) and the shop's notice (TH_SHOPNOTE)

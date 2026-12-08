@@ -11,7 +11,7 @@
 // Conversations use the one standard window (win-manager); the protagonist's thoughts use the thought band (ctx.monologue).
 import * as THREE from 'three';
 import { register as mgRegister } from '../kit/task-minigames.js';
-import { dressVillage } from './village.js';
+import { dressVillage, steady } from './village.js';
 import { makeHasshaku } from './hasshaku.js';
 import { createSound } from './sound.js';
 import pour from '../kit/mg-pour.js';
@@ -60,20 +60,17 @@ export default function story(ext) {
     await Promise.race([V.ready, new Promise((r) => setTimeout(r, 15000))]);
     await V.dressOuterWalls();
     const real = Object.getOwnPropertyDescriptor(c.prog, 'index');
-    // the look's post pass draws the scene into its own target (no tone mapping, linear output): compile for that target, as play does
-    const warm = async () => { const rt = c.look && c.look.post && c.look.post.rt; const was = c.renderer.getRenderTarget(); if (rt) c.renderer.setRenderTarget(rt);
-      try { await prewarm(c.renderer, c.scene, c.camera, { render: true }); } finally { c.renderer.setRenderTarget(was); } };
+    const warm = () => prewarm(c.renderer, c.scene, c.camera, { render: true });   // the kit asks the game's own frame which target it draws into, and ends with one real frame
     try {
       for (let i = 0; i < STAGE_SKY.length; i++) {
         Object.defineProperty(c.prog, 'index', { get: () => i, configurable: true }); applyStage();
         if (i === 4) { handPrints(); if (H) H.root.visible = true; }   // what only the ride shows: the hands on the glass (0.3 s at their first frame when made then) and she at the window
-        // the flashlight on and off (F): a light appearing / disappearing changes every lit program
-        for (const on of [false, true]) { if (light) light.visible = on; await warm(); }
+        await warm();   // every lamp is there in every stage (village.js steady): one set of shaders, so the stages after the first only show their own things
         report((i + 1) / STAGE_SKY.length, '村を準備中…');
       }
     } finally {
       if (real) Object.defineProperty(c.prog, 'index', real); else delete c.prog.index;
-      applyStage(); if (light) light.visible = torchStage();
+      applyStage(); if (light) light.lit = torchStage();
     }
   });
   const lvl = () => (ctx && ctx.prog ? ctx.prog.index : 0);
@@ -316,7 +313,7 @@ export default function story(ext) {
     P.lady.root.visible = i <= 1;
     P.driver.root.visible = i === 4;
     if (V.parts.boarding) V.parts.boarding.visible = i === 3 && !done('T_CAR');
-    V.parts.van.visible = i >= 3; V.parts.vanLight.visible = i >= 3; V.parts.vanInside.visible = i === 4; for (const m of V.parts.vanShell) m.visible = i !== 4;   // in the van: the inside instead of the shell
+    V.parts.van.visible = i >= 3; V.parts.vanLight.lit = i >= 3; V.parts.vanLamp.lit = i === 3; V.parts.vanInside.visible = i === 4; for (const m of V.parts.vanShell) m.visible = i !== 4;   // in the van: the inside instead of the shell
     V.parts.shopLight.intensity = i === 2 ? 4 : 10;
     { const lamp = ctx.world.group.getObjectByName('lamp:ZASHIKI'); if (lamp) { lamp.userData.i1 ??= lamp.intensity; lamp.userData.i0 = lamp.userData.i1 * (i === 2 ? 0.22 : 1); lamp.intensity = lamp.userData.i0; } }   // the night: only the small bulb (it was as light as the evening until 1.7.0)
     for (const k of BOWLS) V.parts.plates[k].salt.visible = done(`T_SALT_${k}`);
@@ -324,7 +321,7 @@ export default function story(ext) {
     const fus = ctx.world.doors.get('D_FUSUMA');
     V.parts.sealPaper.visible = done('T_SEAL') && i < 3;   // the paper is on the fusuma, and the fusuma is gone in the morning (it hung in the empty doorway, review 2026-11-09)
     if (fus) { if (i === 2) { fus.close(); fus.def.hint = '七時までは、開けない。', fus.def.lockedWhy = '開けない'; } else fus.def.hint = '北の座敷は閉め切ってある。今は、居間の祖父に話すのが先だ。'; if (i >= 3) fus.open(); fus.mesh.visible = !fus.isOpen; }   // in the morning the grandfather opens it from the living room
-    if (light && light.userData.auto) light.visible = torchStage();
+    if (light && light.userData.auto) light.lit = torchStage();
     for (const k of BOWLS) nightMarks[k].visible = i === 2;
     voiceMark.visible = i === 2; futonMark.visible = i === 2; if (X) X.sync();
     const g = ctx.world.doors.get('D_GATE'); if (g && done('T_GATE')) g.open();
@@ -704,7 +701,7 @@ export default function story(ext) {
     futonMark = mk('hk-futon', -8.6, 0.25, 6.4, [1.0, 0.4, 1.9]); futonMark.userData.interact = { kind: 'hk-futon', id: 'futon' }; c.world.interactables.push(futonMark); futonMark.visible = false;
     X = createExtras({ ctx: c, st, T, snd, V, say, voice, talk, lvl, done });
     // the flashlight (rule S3: the tool is in hand from the start; [F] or the touch button)
-    light = new THREE.SpotLight(0xffefc7, TORCH, 22, Math.PI / 6.5, 0.7, 1.3); light.visible = false; light.userData.auto = true; c.scene.add(light, light.target);
+    light = new THREE.SpotLight(0xffefc7, TORCH, 22, Math.PI / 6.5, 0.7, 1.3); steady(light, false); light.userData.auto = true; c.scene.add(light, light.target);
     // HUD parts of this game
     document.body.insertAdjacentHTML('beforeend', `
       <div id="hk-photo" class="hk-photo" hidden></div>
@@ -727,7 +724,7 @@ export default function story(ext) {
     // tests (window.__gf when ?qa / ?debug): jump the night or the ride, read the state
     if (window.__gf || c.qa || c.debug) window.__hk = { st, nightClock, applyStage, skipNight: () => { st.night = NIGHT_SEC - 0.1; }, skipRide: () => { st.ride = RIDE_SEC - 0.1; }, ride: () => ({ ride: st.ride, curse: st.curse }), H: () => H, V: () => V, X: () => X, kw, setFuton, showLoop, dying: () => dying };
   });
-  function toggleLight(on) { if (!light) return; light.userData.auto = false; light.visible = on ?? !light.visible; ctx.ui.toast(light.visible ? '懐中電灯をつけた。' : '懐中電灯を消した。'); }
+  function toggleLight(on) { if (!light) return; light.userData.auto = false; light.lit = on ?? !light.lit; ctx.ui.toast(light.lit ? '懐中電灯をつけた。' : '懐中電灯を消した。'); }
   ext.on('input:key', (k) => {
     if (st.futon && (k.code === 'KeyE' || k.code === 'Space')) { setFuton(false); k.handled = true; return; }
     if (k.code === 'KeyF') { toggleLight(); k.handled = true; }
@@ -736,7 +733,7 @@ export default function story(ext) {
   ext.on('game:start', async ({ resume }) => {
     resetStageLocal(); dying = false;
     applyStage();
-    if (light) light.visible = torchStage();
+    if (light) light.lit = torchStage();
     if (!resume) {
       await talk(T.opening, { title: '八月の夕方', last: '探索を始める' });
       say('まずは玄関の外の地図板を見よう。夕霧商店は、道を北へ。', 6);
@@ -748,7 +745,7 @@ export default function story(ext) {
   ext.on('stage:up', async () => {
     applyStage();
     const i = lvl();
-    if (light) light.visible = torchStage();
+    if (light) light.lit = torchStage();
     if (i === 1) setTimeout(() => say(T.hints.items_first, 7), 1500);
     if (i === 2) { resetStageLocal(); setTimeout(() => say(T.night_start, 6), 800); }
     if (i === 3) { setTimeout(() => say('襖が開いた。居間へ出よう。', 5), 900); hintT = 14; }
@@ -790,7 +787,7 @@ export default function story(ext) {
     const t = performance.now() / 1000;
     V.updatePeople(dt, c.camera);
     updateHouseFx(dt, t);
-    if (light && light.visible) { light.position.copy(c.camera.position); const dir = new THREE.Vector3(); c.camera.getWorldDirection(dir); light.target.position.copy(c.camera.position).addScaledVector(dir, 6); updateTorch(dt, c.camera, dir); }
+    if (light && light.lit) { light.position.copy(c.camera.position); const dir = new THREE.Vector3(); c.camera.getWorldDirection(dir); light.target.position.copy(c.camera.position).addScaledVector(dir, 6); updateTorch(dt, c.camera, dir); }
     if (V.parts.gateDials) V.parts.gateDials.forEach((d, i) => { const want = -(st.gate[i] || 0) * Math.PI / 2; d.rotation.z += (want - d.rotation.z) * Math.min(1, dt * 8); });
     if (V.parts.gate) { const G = V.parts.gate; G.open += ((G.target || 0) - G.open) * Math.min(1, dt * 2); G.left.rotation.y = -G.open * 1.6; G.right.rotation.y = G.open * 1.6; }
     if (!active) { if (lvl() === 4 && !dying && c.state.started && !c.wm.isOpen) { /* keep the seat even when the pointer is free */ } return; }
