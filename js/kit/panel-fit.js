@@ -1,4 +1,4 @@
-/* game-kit 5bb24a6d: js/panel-fit.js — edit in game-kit and run tools/kit-sync.js */
+/* game-kit 4e22c015: js/panel-fit.js — edit in game-kit and run tools/kit-sync.js */
 // Fit a panel's content into its box without scrolling (standard 1.21.1, 水無瀬病院 ドット版 on an iPhone held sideways with the address bar
 // showing, 844x340: 「ズレてます」 and the document text hidden under its picture). The user's rule: shrink the PICTURE first, then the text;
 // scrolling is only the fallback for an unusually long text. Used by the document window (game-core), the talk window (talk-ui) and the
@@ -42,7 +42,14 @@ export function keepFitted(box, run) {
   go();
   for (const im of box.querySelectorAll('img')) if (!im.complete) im.addEventListener('load', go, { once: true });
   if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) document.fonts.ready.then(go).catch(() => {});
-  let ro = null, w = box.clientWidth, h = box.clientHeight;
-  if (typeof ResizeObserver !== 'undefined') { ro = new ResizeObserver(() => { if (box.clientWidth === w && box.clientHeight === h) return; w = box.clientWidth; h = box.clientHeight; go(); }); ro.observe(box); }
+  let ro = null, w = box.clientWidth, h = box.clientHeight, fits = 0, since = -1e9;
+  if (typeof ResizeObserver !== 'undefined') { ro = new ResizeObserver(() => {
+    if (box.clientWidth === w && box.clientHeight === h) return;
+    // 1.46.3 (鏡屋 ドット版, P79 34 fps): a window as high as its content changed size with the fit, the fit ran again, and the two went round
+    // every frame. The size after the fit is the one to compare with, and more than 4 fits within a second are a loop: it stays as it is
+    const now = performance.now(); if (now - since > 1000) { since = now; fits = 0; }
+    if (++fits > 4) return;
+    go(); w = box.clientWidth; h = box.clientHeight;
+  }); ro.observe(box); }
   return () => { if (ro) ro.disconnect(); };
 }

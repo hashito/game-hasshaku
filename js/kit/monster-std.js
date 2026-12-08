@@ -1,4 +1,4 @@
-/* game-kit 1b8c7db: js/monster-std.js — edit in game-kit and run tools/kit-sync.js */
+/* game-kit 4e22c015: js/monster-std.js — edit in game-kit and run tools/kit-sync.js */
 // The default monster pack (standard 1.5; rules S12 / S20). Driven by DATA: manifest data.monsters = data/monsters.json (schema/monsters.schema.json).
 //   { "early": { "stages": 2 },
 //     "monsters": [ { "id": "windmill", "look": "windmill", "phases": [ { "preset": "early", "untilStage": "L3" }, { "preset": "normal" } ],
@@ -94,6 +94,9 @@ export function installMonsters(ctx) {
     const custom = ctx.ext && ctx.ext.reg && ctx.ext.reg.look && ctx.ext.reg.look.get(def.look);
     const look = custom ? custom.create({ assets: def.assets || cfg.assets || undefined, def, ctx }) : createLook(def.look, { assets: def.assets || cfg.assets || undefined });
     scene.add(look.root);
+    // 1.45.0: a look's effect objects made only when it appears / leaves (a mist, a flare) join the warm-up before play - look.warm()
+    // returns them (outside the scene is fine), so their shaders and textures are ready (deguchi 1.7.0 「出る時と消える前に重くなる」)
+    if (typeof look.warm === 'function') { try { const w = look.warm() || []; (ctx.warmObjects = ctx.warmObjects || []).push(...[].concat(w).filter(Boolean)); } catch (e) { console.warn('[monster] look.warm', e); } }
     list.push({ def, ai, look, phase: ph0, active: false, spawned: false, wait: 0, hbT: 0, nearDone: false, near: null, fx: { danger: 0, mist: 0, chasing: false } });
   }
 
@@ -114,6 +117,7 @@ export function installMonsters(ctx) {
   const monologue = (text, sec = 2.2) => (ctx.monologue ? ctx.monologue(text, sec, { urgent: true }) : ctx.ui && ctx.ui.say && ctx.ui.say(text, sec, { urgent: true }));   // the chase hint ("走れ") cuts in
 
   const onEvent = (m, e) => {
+    if (e.type === 'catch' && graceLeft() > 0) { m.ai.caught = false; m.ai.pauseT = Math.max(m.ai.pauseT || 0, graceLeft()); return; }   // 1.46.0: the grace after a retry
     if (e.type === 'notice') {
       ctx.sound && ctx.sound('stinger'); ctx.sound && ctx.sound('heartbeat', 0.9);
       const fx = ctx.fx || (ctx.look && ctx.look.fx);
@@ -124,6 +128,16 @@ export function installMonsters(ctx) {
       bus.emit('monster:seen', { id: m.def.id, first: e.first }); gfEmit('monsterStd', 'notice', { id: m.def.id });
     } else if (e.type === 'lose') bus.emit('monster:lost', { id: m.def.id, why: e.why });
     else if (e.type === 'hint') monologue(e.text, 2.2);
+    else if (e.type === 'catch' && ctx.hidden && ctx.hideFront && ctx.hideFront()) {
+      // 1.41.0: it opens the locker you hide in (the door swings, the hinge screams), then takes you
+      const hf = ctx.hideFront(), l = ctx.hideLookOf && ctx.hideLookOf(hf.id);
+      if (l) { l.pry = 1.2; l.swing = 0; }
+      m.ai.pauseT = 1.2; m.ai.yaw = Math.atan2(-(camera.position.x - m.ai.pos.x), -(camera.position.z - m.ai.pos.z));
+      ctx.audio && ctx.audio.lockerDoor && ctx.audio.lockerDoor({ x: hf.x, y: 1, z: hf.z }, true);
+      const fx = ctx.fx || (ctx.look && ctx.look.fx); fx && fx.spook && fx.spook(1.2);
+      bus.emit('monster:pry', { id: m.def.id, hide: hf.id }); gfEmit('monsterStd', 'pry', { id: m.def.id, hide: hf.id });
+      setTimeout(() => { if (ctx.state && ctx.state.ended) return; ctx.sound && ctx.sound('stinger'); bus.emit('monster:catch', { id: m.def.id }); gfEmit('monsterStd', 'catch', { id: m.def.id }); ctx.die('monster'); }, ctx.qa ? 30 : 750);
+    }
     else if (e.type === 'catch') {
       const fx = ctx.fx || (ctx.look && ctx.look.fx);
       fx && fx.spook && fx.spook(1.4);
@@ -178,6 +192,34 @@ export function installMonsters(ctx) {
       }
     }
   };
+  // 1.41.0: a monster never stands inside a locker / cabinet (its footprint and 0.3 m around it): pushed out to the nearest side
+  const keepOutOfHides = (m) => {
+    if (!ctx.hideLooks) return;
+    for (const l of ctx.hideLooks.values()) {
+      if (l.cx == null || (l.h.floor || 0) !== (m.ai.pos.floor || 0)) continue;
+      const c = Math.cos(l.yaw), s = Math.sin(l.yaw), dx = m.ai.pos.x - l.cx, dz = m.ai.pos.z - l.cz;
+      const lx = dx * c - dz * s, lz = dx * s + dz * c, hx = 0.47 + 0.3, zb = -0.33 - 0.3, zf = 0.35 + 0.3;   // local: x across, z out of the door
+      if (lx <= -hx || lx >= hx || lz <= zb || lz >= zf) continue;
+      const opts = [[-hx - lx, 0], [hx - lx, 0], [0, zf - lz]].sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0];   // never out through the back (the wall)
+      const nlx = lx + opts[0], nlz = lz + opts[1];
+      m.ai.pos.x = l.cx + nlx * c + nlz * s; m.ai.pos.z = l.cz - nlx * s + nlz * c;
+    }
+  };
+  // 1.46.0 (出口はこちらです 1.7.1 「捕まってやり直した直後、約 2 秒で再び捕まる」): after a retry (bus 'player:respawn') nothing catches you for
+  // monsters.json "respawnGrace": { sec (6), dist (9) } seconds; a monster that comes in then starts at least `dist` m away (pushed back along the
+  // line from you, or a far room), notices nobody, and stops short if it reaches you. ctx.monsters.graceLeft() (s). { sec: 0 } turns it off.
+  const GR = { sec: 6, dist: 9, ...((cfg && cfg.respawnGrace) || {}) };
+  let graceUntil = 0;
+  const graceLeft = () => Math.max(0, (graceUntil - performance.now()) / 1000);
+  const roomOk = (q) => !ctx.world || !ctx.world.roomAt || ctx.world.roomAt(q.x, q.z, (q.floor || 0) * 4 + 1.6) !== null;
+  const graceSpot = (m, pt) => {
+    if (!pt || graceLeft() <= 0) return pt;
+    const p = P(), dx = pt.x - p.x, dz = pt.z - p.z, d = Math.hypot(dx, dz);
+    if ((pt.floor || 0) !== (p.floor || 0) || d >= GR.dist) return pt;
+    if (d > 0.3) for (const k of [GR.dist, GR.dist * 1.25, GR.dist * 1.5]) { const q = { ...pt, x: p.x + (dx / d) * k, z: p.z + (dz / d) * k }; if (roomOk(q)) return q; }
+    const f = farSpawn(m); return Math.hypot(f.x - p.x, f.z - p.z) >= GR.dist ? f : pt;
+  };
+  bus.on('player:respawn', () => { graceUntil = GR.sec > 0 ? performance.now() + GR.sec * 1000 : 0; });
   const resetAll = () => { for (const m of list) { m.ai.reset(); m.near = null; m.spawned = false; m.wait = 3; } ctx.fxState = { danger: 0, mist: 0, chasing: false, spook: 0 }; };
   bus.on('player:respawn', resetAll);
   bus.on('game:start', resetAll);
@@ -186,9 +228,15 @@ export function installMonsters(ctx) {
     list, nav,
     update(dt, c, active) {
       const p = P();
+      // 1.41.0 (出口はこちらです 2026-11-28 #12 「ロッカーに隠れても貫通してふれます」): inside a shut locker the monster's goal is the locker's door,
+      // never the body behind it; a catch there pries the door open first (pryOpen)
+      const hf = ctx.hideFront ? ctx.hideFront() : null, pa = hf ? { ...p, x: hf.x, z: hf.z } : p;
       let fx = { danger: 0, mist: 0, chasing: false };
       const st = sstate();
+      const gl = graceLeft();
       for (const m of list) {
+        if (gl > 0 && m.ai.active) { m.ai.blockNotice = Math.max(m.ai.blockNotice || 0, gl); if (m.ai.state === 'chase') m.ai.set('seek');
+          if ((m.ai.pos.floor || 0) === (p.floor || 0) && Math.hypot(m.ai.pos.x - p.x, m.ai.pos.z - p.z) < 2.5) m.ai.pauseT = Math.max(m.ai.pauseT || 0, 0.25); }
         // a window is open / the game is not running: the monster waits where it is (nothing moves behind a menu)
         const on = isActive(m.def, st);
         if (on !== m.active) { m.active = on; if (!on) { m.ai.despawn(); m.spawned = false; } }
@@ -204,7 +252,10 @@ export function installMonsters(ctx) {
         const waitsForNear = m.def.afterNear && m.def.nearAttack && !m.nearDone;   // S8: the scripted encounter comes first
         if (on && !m.spawned && active && !waitsForNear) { if (m.wait > 0) m.wait -= dt; else place(m); }
         if (on && m.spawned && active) {
-          for (const e of m.ai.update(dt, p)) onEvent(m, e);
+          for (const e of m.ai.update(dt, pa)) onEvent(m, e);
+          if (hf && m.ai.witnessed && !m.witnessSaid) { m.witnessSaid = true; monologue('見られた。……ここは、開けられる。', 2.6); bus.emit('monster:witnessed', { id: m.def.id, hide: hf.id }); }
+          if (!ctx.hidden) m.witnessSaid = false;
+          keepOutOfHides(m);
           doorsAndSteps(m, dt, p);
           if (m.ai.state === 'chase' && !(ctx.approach && ctx.approach.heartbeat) && (m.hbT -= dt) <= 0) { m.hbT = 0.8; ctx.sound && ctx.sound('heartbeat', 0.5); }
         }
@@ -219,9 +270,10 @@ export function installMonsters(ctx) {
     nearAttack(id, spec) { const m = list.find((x) => x.def.id === id) || list[0]; if (m) startNear(m, spec); },
     // tests: put a monster somewhere, make it notice, read states
     snapshot() { return list.map((m) => ({ id: m.def.id, look: m.def.look, active: m.active, spawned: m.spawned, near: !!m.near, ...m.ai.snapshot(), preset: m.phase.preset, chaseSpeed: m.ai.p.speed.chase })); },
-    place(id, pt, state = 'idle') { const m = list.find((x) => x.def.id === id) || list[0]; if (!m) return false; m.spawned = true; m.active = true; m.ai.spawnAt(pt, state); m.ai.blockNotice = 0; return true; },
+    place(id, pt, state = 'idle') { const m = list.find((x) => x.def.id === id) || list[0]; if (!m) return false; m.spawned = true; m.active = true; m.ai.spawnAt(graceSpot(m, pt), state); m.ai.blockNotice = 0; return true; },
     chase(id) { const m = list.find((x) => x.def.id === id) || list[0]; if (!m) return false; m.spawned = true; m.active = true; if (!m.ai.active) place(m); m.ai.startChase(P(), true); for (const e of m.ai.events.splice(0)) onEvent(m, e); return true; },
     reset: resetAll,
+    graceLeft,
     // the monster walks to a sound at pt (deguchi K4): not while it is right on top of you in a chase (ignoreWithin m), and it notices nobody on
     // the way for `block` s. Returns true when it goes. o: { id, block, ignoreWithin }
     lure(pt, o = {}) {
@@ -273,15 +325,42 @@ export function installMonsters(ctx) {
       const R = ctx.world.rooms && ctx.world.rooms.get(h.room), L = buildHideLook(h, R && R.room); if (!L) continue;
       L.group.position.y = (R && R.y) || 0; ctx.world.group.add(L.group); L.group.updateMatrixWorld(true);
       for (const s of L.solids) ctx.world.colliders.push({ box: new THREE.Box3().setFromObject(s), off: false });
-      looks.set(h.id, { ...L, k: 0, target: 0 });
+      // 1.37.0 (水無瀬病院 #7): a shut locker is shut to the body too (its door's collider), except while it swings or you are inside it
+      const fc = L.front ? { box: new THREE.Box3().setFromObject(L.front), off: L.rest !== 1, name: `hidefront:${h.id}` } : null; if (fc) ctx.world.colliders.push(fc);
+      looks.set(h.id, { ...L, k: L.rest ?? 0, target: L.rest ?? 0, swing: 0, fc, h });
+      const hit = ctx.world.interactables.find((o) => o.name === `hide:${h.id}`); if (hit && L.cx != null) { hit.position.x = L.cx; hit.position.z = L.cz; }   // 1.41.0: the [E] box where the locker stands
     }
     ctx.hideLooks = looks;
-    const leave = () => { if (ctx.hidden) { ctx.hidden = false; ctx.hideSpot = null; document.body.classList.remove('gf-hidden'); for (const l of looks.values()) l.target = 0; bus.emit('player:unhide', {}); } };
+    // 1.41.0 (出口はこちらです 2026-11-28 #10 #11 #12): inside a locker / cabinet you stand at the look's own centre facing its door (not at the plan's
+    // spot, which the look may stand forward of: the camera was in the wall); the shut door holds you - walking does nothing, [E] opens the
+    // door and it stays open until you have stepped out. A monster that did not see you get in cannot touch you and never walks into the
+    // locker; one that saw you walks to the door, opens it and takes you (ctx.hideFront: the point it walks to).
+    const inside = (h) => { const l = looks.get(h.id); if (!l || l.cx == null || l.rest !== 1) return { x: h.x, z: h.z, shut: false }; return { x: l.cx + Math.sin(l.yaw) * 0.03, z: l.cz + Math.cos(l.yaw) * 0.03, yaw: l.yaw, shut: true }; };
+    ctx.hideFront = () => { const h = ctx.hidden && ctx.hideSpot; if (!h) return null; const l = looks.get(h.id); if (!l || l.cx == null || l.rest !== 1) return null; return { x: l.cx + Math.sin(l.yaw) * 0.85, z: l.cz + Math.cos(l.yaw) * 0.85, id: h.id }; };
+    ctx.hideLookOf = (id) => looks.get(id) || null;
+    const leave = () => { if (ctx.hidden) { const id = ctx.hideSpot && ctx.hideSpot.id; ctx.hidden = false; ctx.hideSpot = null; document.body.classList.remove('gf-hidden'); for (const l of looks.values()) { if (l.h.id !== id) continue; /* 1.39.18 (水無瀬病院 2026-11-27 #7 「地下通路のロッカーが開いている」): only the hide you left opens - every other locker kept target 0 and stood open for good (P69) */ l.target = 0; if (l.rest === 1) { l.swing = 0; l.exitOpen = true; ctx.audio && ctx.audio.lockerDoor && ctx.audio.lockerDoor({ x: l.h.x, y: 1, z: l.h.z }, true); } } bus.emit('player:unhide', {}); } };
     ctx.leaveHide = leave;
-    ctx.systems.push({ id: 'hide', def: { update: (dt = 0.016) => { for (const l of looks.values()) if (l.k !== l.target) { l.k += Math.sign(l.target - l.k) * Math.min(Math.abs(l.target - l.k), dt * 3.2); l.setShut(l.k); } if (ctx.hidden && ctx.hideSpot && Math.hypot(camera.position.x - ctx.hideSpot.x, camera.position.z - ctx.hideSpot.z) > 1.1) leave(); } }, inst: null });
+    let pushHintT = 0;
+    ctx.systems.push({ id: 'hide', def: { update: (dt = 0.016) => {
+      for (const l of looks.values()) {
+        if (l.exitOpen) { l.target = 0; const far = Math.hypot(camera.position.x - (l.cx ?? l.h.x), camera.position.z - (l.cz ?? l.h.z)); if (far > 0.95 || (ctx.hidden && ctx.hideSpot && ctx.hideSpot.id === l.h.id)) { l.exitOpen = false; if (!(ctx.hidden && ctx.hideSpot && ctx.hideSpot.id === l.h.id)) { l.target = l.rest; ctx.audio && ctx.audio.lockerDoor && ctx.audio.lockerDoor({ x: l.h.x, y: 1, z: l.h.z }, false); } } }
+        if (l.pry > 0) { l.pry -= dt; l.target = 0; }
+        if (l.swing > 0) { l.swing -= dt; if (l.swing <= 0) l.target = ctx.hidden && ctx.hideSpot && ctx.hideSpot.id === l.h.id ? 1 : l.rest; }
+        if (l.k !== l.target) { l.k += Math.sign(l.target - l.k) * Math.min(Math.abs(l.target - l.k), dt * 3.2); l.setShut(l.k); }
+        if (l.fc) l.fc.off = l.k < 0.9 || l.swing > 0 || l.exitOpen || (ctx.hidden && ctx.hideSpot && ctx.hideSpot.id === l.h.id) || Math.hypot(camera.position.x - (l.cx ?? l.h.x), camera.position.z - (l.cz ?? l.h.z)) < 0.5;
+      }
+      if (ctx.hidden && ctx.hideSpot) {
+        const q = inside(ctx.hideSpot);
+        if (q.shut) {   // the shut door holds you: a step is put back, and the way out is said once in a while
+          const moved = Math.hypot(camera.position.x - q.x, camera.position.z - q.z);
+          if (moved > 0.02) { camera.position.x = q.x; camera.position.z = q.z; if ((pushHintT -= dt) <= 0 && moved > 0.04) { pushHintT = 4; ctx.answer ? ctx.answer('扉は閉まっている。**[E]** で扉を開けて出る。', 2.6) : monologue('扉は閉まっている。[E] で扉を開けて出る。', 2.6); } }
+          else pushHintT = Math.min(pushHintT, 0.6);
+        } else if (Math.hypot(camera.position.x - ctx.hideSpot.x, camera.position.z - ctx.hideSpot.z) > 1.1) leave();
+      }
+    } }, inst: null });
     ctx.ext.registerInteract('hide', {
-      prompt: (o) => (ctx.hidden ? '[E] 出る' : `[E] 隠れる：${(spots.get(o.id) || {}).label || '隠れる場所'}`),
-      run: (o) => { const h = spots.get(o.id); if (!h) return; if (ctx.hidden) return leave(); if (ctx.controlOpen && !ctx.controlOpen('hide')) return ctx.controlNotYet();   /* a gate (standard 1.10.11) */ ctx.hidden = true; ctx.hideSpot = h; camera.position.x = h.x; camera.position.z = h.z; document.body.classList.add('gf-hidden'); const l = looks.get(h.id); if (l) { l.target = 1; ctx.audio && ctx.audio.lockerDoor && ctx.audio.lockerDoor({ x: h.x, y: 1, z: h.z }, false); } bus.emit('player:hide', { id: h.id }); },
+      prompt: (o) => (ctx.hidden ? (inside(ctx.hideSpot || spots.get(o.id) || {}).shut ? '[E] 扉を開けて出る' : '[E] 出る') : ctx.controlOpen && !ctx.controlOpen('hide') ? `${(spots.get(o.id) || {}).label || '隠れる場所'}（追われたら隠れられる）` : `[E] 隠れる：${(spots.get(o.id) || {}).label || '隠れる場所'}`),   // 1.41.2: no [E] while the gate is shut
+      run: (o) => { const h = spots.get(o.id); if (!h) return; if (ctx.hidden) return leave(); if (ctx.controlOpen && !ctx.controlOpen('hide')) return ctx.controlNotYet('hide');   /* a gate (standard 1.10.11) */ ctx.hidden = true; ctx.hideSpot = h; const q = inside(h); camera.position.x = q.x; camera.position.z = q.z; if (q.yaw != null && ctx.fp) { ctx.fp.yaw = q.yaw + Math.PI; ctx.fp.pitch = 0; } document.body.classList.add('gf-hidden'); const l = looks.get(h.id); if (l) { l.exitOpen = false; if (l.rest === 1 && l.k > 0.5) { l.target = 0; l.swing = 0.45; } else l.target = 1; ctx.audio && ctx.audio.lockerDoor && ctx.audio.lockerDoor({ x: h.x, y: 1, z: h.z }, false); } bus.emit('player:hide', { id: h.id }); },
     });
     bus.on('player:respawn', leave);
   }

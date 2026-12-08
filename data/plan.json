@@ -81,7 +81,8 @@
    "d": 29,
    "kind": "outdoor",
    "floorTex": "gravel",
-   "edge": "none"
+   "edge": "none",
+   "edgeReason": "js/ext/village.js draws what closes it: an old stone wall, hedges or the empty houses' board fences, with cedars behind"
   },
   {
    "id": "O_GARDEN",
@@ -92,7 +93,8 @@
    "d": 8,
    "kind": "outdoor",
    "floorTex": "soil",
-   "edge": "none"
+   "edge": "none",
+   "edgeReason": "js/ext/village.js draws what closes it: an old stone wall, hedges or the empty houses' board fences, with cedars behind"
   },
   {
    "id": "O_BACK",
@@ -103,7 +105,8 @@
    "d": 21,
    "kind": "outdoor",
    "floorTex": "grass_dry",
-   "edge": "none"
+   "edge": "none",
+   "edgeReason": "js/ext/village.js draws what closes it: an old stone wall, hedges or the empty houses' board fences, with cedars behind"
   },
   {
    "id": "O_NORTH",
@@ -114,7 +117,8 @@
    "d": 5,
    "kind": "outdoor",
    "floorTex": "moss",
-   "edge": "none"
+   "edge": "none",
+   "edgeReason": "js/ext/village.js draws what closes it: an old stone wall, hedges or the empty houses' board fences, with cedars behind"
   },
   {
    "id": "O_FIELD",
@@ -125,7 +129,8 @@
    "d": 29,
    "kind": "outdoor",
    "floorTex": "mud",
-   "edge": "none"
+   "edge": "none",
+   "edgeReason": "js/ext/village.js draws what closes it: an old stone wall, hedges or the empty houses' board fences, with cedars behind"
   },
   {
    "id": "O_ROAD",
@@ -136,7 +141,8 @@
    "d": 22,
    "kind": "outdoor",
    "floorTex": "gravel",
-   "edge": "none"
+   "edge": "none",
+   "edgeReason": "js/ext/village.js draws what closes it: an old stone wall, hedges or the empty houses' board fences, with cedars behind"
   },
   {
    "id": "O_SHOPFRONT",
@@ -147,7 +153,8 @@
    "d": 9,
    "kind": "outdoor",
    "floorTex": "gravel",
-   "edge": "none"
+   "edge": "none",
+   "edgeReason": "js/ext/village.js draws what closes it: an old stone wall, hedges or the empty houses' board fences, with cedars behind"
   },
   {
    "id": "O_SHRINE",
@@ -158,7 +165,8 @@
    "d": 16,
    "kind": "outdoor",
    "floorTex": "moss",
-   "edge": "none"
+   "edge": "none",
+   "edgeReason": "js/ext/village.js draws what closes it: an old stone wall, hedges or the empty houses' board fences, with cedars behind"
   },
   {
    "id": "O_GATE",
@@ -169,7 +177,8 @@
    "d": 22,
    "kind": "outdoor",
    "floorTex": "gravel",
-   "edge": "none"
+   "edge": "none",
+   "edgeReason": "js/ext/village.js draws what closes it: an old stone wall, hedges or the empty houses' board fences, with cedars behind"
   }
  ],
  "doors": [

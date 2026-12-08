@@ -1,4 +1,4 @@
-/* game-kit 5bb24a6d: js/talk-ui.js — edit in game-kit and run tools/kit-sync.js */
+/* game-kit 4e22c015: js/talk-ui.js — edit in game-kit and run tools/kit-sync.js */
 // The 3D conversation window (standard 1.7): who speaks, where, an optional picture, the line, and 次へ (tap / click / Enter; S11:
 // the player sends each line). A choice is the same window with buttons. Both open in the ONE window of win-manager (U12), so the game
 // pauses and the pointer is free while they are open; the protagonist's thoughts stay in the thought band (ctx.monologue).
@@ -6,7 +6,7 @@
 //   const v = await ctx.choose({ who: '戸の外', text: '…', options: [{ id: 'open', label: '開ける' }, { id: 'keep', label: '開けない', primary: true }] });
 //   a line may carry a voice: { who, text, voice: 'assets/voice/x.mp3', vfx: 'wall' | null } -> played when the line shows, stopped on the next line / close
 //   portraits: { '祖父': 'assets/photos/ph-grandpa.webp', ... } (game.json "portraits", or createTalk / talk option): the speaker's face beside
-//   EVERY line they say (a line's own img is the scene picture above it); the me-speaker has none. A window with faces or pictures keeps one size.
+//   EVERY line they say (a line's own img is the scene picture above it); the me-speaker has one only when the game gives it; in a talk with faces a line without one keeps the column (1.41.0). A window with faces or pictures keeps one size.
 //   a line may carry a body effect: { who, text, fx: 'dizzy' | { dizzy: [3, 1.5] } } (js/body-fx.js)
 //   ctx.talk('opening')   // a key of data/talk.json (game.json "data": { "talk": "data/talk.json" }) holding an array of lines
 // ?qa (tests): nothing opens, talk resolves true and choose resolves with window.__gfChoice or the primary option; ctx.talkLog lists what was shown.
@@ -95,7 +95,11 @@ export function createTalk({ wm, qa = false, me = '私', data = null, log = [], 
     const lines = linesOf(src);
     log.push({ type: 'talk', title: o.title || (typeof src === 'string' ? src : ''), n: lines.length });
     if (qa || !lines.length || !wm) return Promise.resolve(true);
-    const faces = { ...(portraits || {}), ...(o.portraits || {}) }, face = (who) => (who && who !== me && faces[who]) || '';
+    const faces = { ...(portraits || {}), ...(o.portraits || {}) }, face = (who) => (who && faces[who]) || '';   // the me-speaker too, when the game gives a portrait
+    // 1.41.0 (出口はこちらです 2026-11-28 #2 「写真がない部分と写真がある部分で文字の開始位置が異なる」): in a talk where anyone has a face, every line keeps
+    // the face column - a speaker without a picture gets a quiet card with the first letter of the name - so the words always start at one x
+    const anyFace = lines.some((l) => face(l.who));
+    const noFace = (who) => `<div class="gf-talk-face gf-talk-face--none" aria-hidden="true"><span>${esc([...String(who || '…')][0] || '…')}</span></div>`;
     preload(lines.map((l) => l.img).concat(lines.map((l) => face(l.who))));
     const firstImg = (lines.find((l) => l.img) || {}).img || '';
     const picOf = (k) => { for (let j = k; j >= 0; j--) if (lines[j].img) return lines[j].img; return firstImg; };
@@ -106,7 +110,7 @@ export function createTalk({ wm, qa = false, me = '私', data = null, log = [], 
         const L = lines[i], last = i === lines.length - 1;
         hush(); if (L.voice && voice) spoken = voice(L); if (said) said(L); if (L.fx && fx) fx(L.fx);   // said: every line read goes to the game's 言葉の記録
         const f = face(L.who), words = `<p class="gf-talk-who">${esc(L.who || '')}${L.where ? `<span>（${esc(L.where)}）</span>` : ''}</p><p class="gf-talk-text">${esc(L.text).replace(/\n/g, '<br>')}</p>`;
-        el.innerHTML = `<div class="gf-talk${L.who === me ? ' gf-talk--me' : ''}">${picOf(i) ? `<img class="gf-talk-img${L.img ? '' : ' gf-talk-img--kept'}" src="${esc(picOf(i))}" alt="">` : ''}${f ? `<div class="gf-talk-row"><img class="gf-talk-face" src="${esc(f)}" alt="${esc(L.who)}"><div class="gf-talk-words">${words}</div></div>` : words}<div class="gf-talk-foot"><span class="gf-talk-n">${i + 1} / ${lines.length}</span><button type="button" class="btn primary gf-talk-next">${last ? esc(o.last || '閉じる') : '次へ'}</button></div></div>`;
+        el.innerHTML = `<div class="gf-talk${L.who === me ? ' gf-talk--me' : ''}">${picOf(i) ? `<img class="gf-talk-img${L.img ? '' : ' gf-talk-img--kept'}" src="${esc(picOf(i))}" alt="">` : ''}${f ? `<div class="gf-talk-row"><img class="gf-talk-face" src="${esc(f)}" alt="${esc(L.who)}"><div class="gf-talk-words">${words}</div></div>` : anyFace ? `<div class="gf-talk-row">${noFace(L.who)}<div class="gf-talk-words">${words}</div></div>` : words}<div class="gf-talk-foot"><span class="gf-talk-n">${i + 1} / ${lines.length}</span><button type="button" class="btn primary gf-talk-next">${last ? esc(o.last || '閉じる') : '次へ'}</button></div></div>`;
         const b = el.querySelector('.gf-talk-next');
         b.onclick = () => { if (last) wm.close(); else { i++; render(el); } };
         el.querySelector('.gf-talk-text').onclick = () => b.click();

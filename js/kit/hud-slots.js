@@ -1,4 +1,4 @@
-/* game-kit f89b1fcd: js/hud-slots.js — edit in game-kit and run tools/kit-sync.js */
+/* game-kit 4e22c015: js/hud-slots.js — edit in game-kit and run tools/kit-sync.js */
 // HUD slots (rule U27, docs/hud-slots.md): every HUD part has ONE region, so notifications can never sit on the clock, the sensors or the menu.
 //
 //   tl      top-left stack   goal chip, STEP chip                       (#hud-left, flow, order)
@@ -20,7 +20,7 @@ import { gfRegister, gfOk, gfFail, gfUnknown } from "./gf-test.js";
 
 const hasDom = () => typeof document !== "undefined" && !!document.body;
 const PARTS = new Map();   // id -> { id, slot, order, el }
-let laneEl = null, rafId = 0, observers = [];
+let laneEl = null, rafId = 0, observers = [], lastAt = -1e9, lateT = 0;
 
 export const intersects = (a, b, eps = 0.5) => a.left < b.right - eps && b.left < a.right - eps && a.top < b.bottom - eps && b.top < a.bottom - eps;
 
@@ -153,7 +153,7 @@ export function partsOverlap(parts) {
 
 // Measure the stacks and the bottom parts, place the lane (top, width) and tell the lane how much height it may use (--gf-lane-free).
 export function layoutHudSlots() {
-  rafId = 0;
+  rafId = 0; lastAt = typeof performance !== "undefined" ? performance.now() : Date.now();
   if (!hasDom()) return null;
   const lane = laneEl || document.getElementById("hs-tc");
   if (!lane) return null;
@@ -202,7 +202,11 @@ function startObserving() {
   if (typeof MutationObserver === "function") {
     // 1.30.1: at once (a MutationObserver runs before the next paint), not on the next frame: a stack that appears together with a lane
     // card (the clock with the first place card, ミル配達) moved the card one frame later - a layout shift (CLS) on a phone
-    const mo = new MutationObserver(() => { if (rafId && typeof cancelAnimationFrame === "function") cancelAnimationFrame(rafId); rafId = 0; layoutHudSlots(); });
+    // 1.43.2 (夜勤明けの街 2026-11-28 #16 重たい): at once only when the HUD was quiet; a HUD written every frame (a bar, a counter) laid the
+    // whole HUD out every frame (getBoundingClientRect / getComputedStyle of every stack: 7-10% of a frame at CPU 4x). Within 120 ms of the
+    // last layout the next one waits until the 120 ms are up, so a run of writes costs one layout per 120 ms at most (a new stack still
+    // gets its place at once when the HUD was quiet)
+    const mo = new MutationObserver(() => { const t = typeof performance !== "undefined" ? performance.now() : Date.now(); if (t - lastAt < 120) { if (!lateT) lateT = setTimeout(() => { lateT = 0; layoutHudSlots(); }, 120 - (t - lastAt)); return; } if (rafId && typeof cancelAnimationFrame === "function") cancelAnimationFrame(rafId); rafId = 0; layoutHudSlots(); });
     for (const id of ["hud-left", "hud-right", "t-right"]) { const e = document.getElementById(id); if (e) mo.observe(e, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "hidden", "style"] }); }
     for (const e of [document.body, document.getElementById("hud")]) if (e) mo.observe(e, { attributes: true, attributeFilter: ["class", "hidden"] });   // the HUD shown / a phone class (the clock comes with them)
     observers.push(mo);

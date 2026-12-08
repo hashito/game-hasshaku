@@ -1,4 +1,4 @@
-/* game-kit f89b1fcd: css/kit.css — edit in game-kit and run tools/kit-sync.js */
+/* game-kit 4e22c015: css/kit.css — edit in game-kit and run tools/kit-sync.js */
 /* game-kit: shared styles for first-person browser games (windows, HUD, buttons, touch controls,
    status chips, steppers, kanban, app-like software screens, tabs, stamps, share buttons; at the end
    progression pg-*, sim UI nt-/tb-/dl-/ch-*, journal jr-* / stream veil st-* / hiding hd-*, chat cx-*).
@@ -2837,6 +2837,21 @@ body.touch .hb-tab { min-height: var(--gf-hit, 44px); } /* (U13) the notebook's 
 
 /* pause menu */
 .pm { display: flex; flex-direction: column; gap: var(--gf-space-3, 12px); width: 100%; max-width: 520px; margin: 0 auto; padding: var(--gf-space-2, 8px) 0; }
+.pm.pm-wide { max-width: 980px; display: grid; grid-template-columns: minmax(220px, 320px) 1fr; align-items: start; }
+.pm-panel { min-width: 0; padding: var(--gf-space-3, 12px); border: 1px solid var(--gf-border, var(--line, #d8d2c2)); border-radius: var(--gf-radius, 12px); background: var(--gf-surface, rgba(0,0,0,.04)); }
+@media (max-width: 640px) { .pm.pm-wide { grid-template-columns: 1fr; } .pm.pm-wide .pm-panel { order: -1; } }
+/* 1.35.3: beside the panel the buttons are one column (the 2-column list of a short window squeezed them into one character a line);
+   a landscape phone puts the buttons (two columns, full width) above the panel instead */
+.pm.pm-wide .pm-list { display: flex; flex-direction: column; }
+/* 1.37.1: a landscape phone shows the panel first, on the left, and the buttons small in two columns on the right - what you carry is
+   on the first screen with nothing to scroll (夜勤明けの街 1.4.1: the buttons above the panel pushed the weapons below the fold) */
+@media (max-height: 480px) and (min-width: 641px) {
+  .pm.pm-wide { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 10px; padding: 0; }
+  .pm.pm-wide .pm-panel { order: -1; padding: 8px 10px; }
+  .pm.pm-wide .pm-list { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; align-content: start; }
+  .pm.pm-wide .pm-item { min-height: 44px; padding: 0 10px; gap: 8px; font-size: 0.92em; }
+  .pm.pm-wide .pm-item .pm-ic svg { width: 18px; height: 18px; }
+}
 .pm-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--gf-space-3, 12px); }
 .pm-item, .pm-back { position: relative; box-sizing: border-box; width: 100%; min-height: 52px; display: flex; align-items: center; gap: var(--gf-space-3, 12px); padding: 0 var(--gf-space-4, 18px); border: 1px solid var(--gf-border, var(--line, #d8d2c2)); border-radius: var(--gf-radius, 12px); background: var(--gf-surface-2, #fff); color: var(--gf-text, inherit); font: inherit; font-size: 1.02em; text-align: left; cursor: pointer; }
 .pm-item:hover, .pm-back:hover { background: var(--gf-surface, #f4efe2); border-color: var(--gf-accent, #3a7a5a); }
@@ -3096,6 +3111,8 @@ html[data-gf-no-flash="1"] .wm-layer { animation: none; }
 .gf-talk-img--kept { opacity: .72; filter: saturate(.75); }   /* the last picture, kept under a line without one (no jump) */
 .gf-talk-row { display: flex; gap: var(--gf-space-3, 12px); align-items: flex-start; }
 .gf-talk-face { flex: none; width: clamp(84px, 22%, 150px); aspect-ratio: 2 / 3; object-fit: cover; object-position: top; border: 1px solid var(--gf-border, rgba(255,255,255,.2)); border-radius: var(--gf-radius, 4px); }
+.gf-talk-face--none { display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.05); color: var(--gf-text-dim, #b8b4a8); font-size: 1.7em; letter-spacing: 0; }   /* 1.41.0: a speaker without a picture keeps the face column (the words start at one x) */
+.gf-talk-face--none span { opacity: .7; }
 .gf-talk-words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--gf-space-2, 8px); }
 .gf-talk-img + .gf-talk-row .gf-talk-face { width: clamp(64px, 14%, 96px); }
 .gf-talk-img:has(+ .gf-talk-row) { max-height: 22vh; }   /* a scene picture with a face under it: both fit without scrolling */
@@ -3181,6 +3198,9 @@ body.gf-warming .wm-layer, body.gf-warming .rn-wrap, body.gf-warming #mg, body.g
 .mgx-radio.warm .mgx-radio-needle { box-shadow: 0 0 5px #ff5a40; }  /* pair-ok */
 .mgx-radio-knob { --a: 0deg; position: relative; width: 120px; height: 120px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #6a6e70, #1a1c1e); border: 3px solid #2a2e30; box-shadow: 0 4px 10px rgba(0,0,0,0.5); cursor: grab; touch-action: none; transform: rotate(var(--a)); }  /* pair-ok */
 .mgx-radio-knob i { position: absolute; left: 50%; top: 8px; width: 6px; height: 30px; margin-left: -3px; background: #e8e0c8; border-radius: 3px; }  /* pair-ok */
+/* 1.39.2 (水無瀬病院 第 5 回 #4 「無線機合わせるつまみはまるで良い」): the knob stays a round dial with a grip ring in every style - a dot game's
+   "no rounded corners" rule (:root[data-dot] * { border-radius: 0 !important }) had made it a square plate that turned like a card */
+:root .mgx-radio-knob, :root[data-dot] .mgx-radio-knob { border-radius: 50% !important; background: radial-gradient(circle at 50% 50%, #3a3e40 0 52%, transparent 53%), repeating-conic-gradient(#4a4e50 0 6deg, #222527 6deg 12deg) !important; }  /* pair-ok: a knob */
 .mgx-radio-knob:focus-visible { outline: 3px solid var(--gf-accent, #3a7a5a); outline-offset: 4px; }
 .mgx-trace { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .mgx-trace svg { width: min(420px, 100%); height: auto; aspect-ratio: 400 / 260; border: 1px solid var(--gf-border-strong, #b8b0a0); border-radius: 6px; background: #f2ead6; touch-action: none; }  /* pair-ok: paper */
@@ -3227,7 +3247,22 @@ body.gf-warming .wm-layer, body.gf-warming .rn-wrap, body.gf-warming #mg, body.g
 .mgx-sort-empty { color: var(--gf-text-dim); align-self: center; }
 .mgx-sort-bins { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
 .mgx-sort-bin { display: flex; flex-direction: column; gap: 4px; align-items: center; min-height: 92px; padding: 10px 8px; border: 2px dashed var(--gf-border-strong, #b8b0a0); border-radius: 8px; background: transparent; color: var(--gf-text); font: inherit; cursor: pointer; }
-.mgx-sort-in { font-size: 0.8em; color: var(--gf-text-dim); }
+.mgx-sort-in { font-size: 0.8em; color: var(--gf-text-dim); display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
+/* 1.40.1 sort-items: pictures, what each thing and place is, the line of what to do now */
+.mgx-sort-now { margin: 0; text-align: center; color: var(--gf-text); line-height: 1.5; min-height: 4.5em; }   /* 1.40.4: three lines kept, a longer line does not push the items (P36) */
+.mgx-sort-now b { color: var(--gf-text); }
+.mgx-sort-count { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 10px; background: var(--gf-surface-2, #ece6d6); color: var(--gf-text); font-size: 0.86em; }
+.mgx-sort-item { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; max-width: 150px; }
+.mgx-sort-item small { font-size: 0.74em; color: var(--gf-text-dim); line-height: 1.3; }
+.mgx-sort-item.has-pic { padding: 6px 8px 8px; }
+.mgx-sort-pic { display: block; width: 72px; height: 72px; object-fit: cover; border-radius: 4px; image-rendering: pixelated; pointer-events: none; }
+.mgx-sort-bdesc { font-size: 0.76em; color: var(--gf-text-dim); line-height: 1.3; }
+.mgx-sort-chip { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px 1px 2px; border-radius: 10px; background: var(--gf-surface-2, #ece6d6); color: var(--gf-text); font-style: normal; }
+.mgx-sort-chip .mgx-sort-pic { width: 20px; height: 20px; border-radius: 50%; }
+.mgx-sort-bin.ready { border-color: var(--gf-accent, #3a7a5a); border-style: solid; }
+@media (max-width: 480px) { .mgx-sort-pic { width: 52px; height: 52px; } .mgx-sort-item { max-width: 112px; padding: 6px; } .mgx-sort-item small { display: none; } }
+/* 1.40.4: a short screen (a phone on its side) - smaller pictures, tighter bins, so the sort fits without scrolling */
+@media (max-height: 480px) { .mgx-sort { gap: 6px; } .mgx-sort-pic { width: 38px; height: 38px; } .mgx-sort-item { max-width: 120px; padding: 4px 6px; min-height: 0; } .mgx-sort-item small, .mgx-sort-bdesc { display: none; } .mgx-sort-bin { min-height: 52px; padding: 4px 6px; } .mgx-sort-tray { min-height: 40px; gap: 6px; } .mgx-sort-now { line-height: 1.3; font-size: 0.92em; min-height: 2.6em; } }
 /* standard 1.8.3: the frame's motion (open, message, miss, clear stamp, pips) and the skins (cfg.skin); ctx.calm / reduce motion: .mgx--calm */
 .mgx { animation: mgx-open 0.26s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
 @keyframes mgx-open { from { opacity: 0; transform: translateX(-50%) translateY(-14px) scale(0.97); } to { opacity: 1; transform: translateX(-50%); } }
@@ -3543,6 +3578,11 @@ body.gf-warming .wm-layer, body.gf-warming .rn-wrap, body.gf-warming #mg, body.g
 .mgx-sf-slot small { font-size: 0.78em; white-space: nowrap; }
 .mgx-sf-slot b { font-size: 1.15em; font-variant-numeric: tabular-nums; letter-spacing: 0.05em; }
 .mgx-sf-slot.now { border-color: var(--gf-accent, #3a7a5a); box-shadow: 0 0 0 2px var(--gf-accent, #3a7a5a); }  /* pair-ok */
+/* 1.39.17 (夜勤明けの街 #8): the 開ける button is quiet until the third number clicks, then it lights up and pulses (no auto-open) */
+.mgx-sf-open.mgx-quiet { opacity: 0.55; filter: saturate(0.4); }
+.mgx-sf-open.mgx-ready { /* pair-ok */ opacity: 1; filter: none; background: #ffc850; color: #1a1206; border-color: #fff0c0; font-weight: 800; box-shadow: 0 0 0 3px rgba(255, 200, 80, 0.55), 0 0 18px rgba(255, 190, 60, 0.85); animation: mgx-sf-ready 0.9s ease-in-out infinite; }
+@keyframes mgx-sf-ready { 50% { transform: scale(1.06); box-shadow: 0 0 0 5px rgba(255, 200, 80, 0.35), 0 0 28px rgba(255, 190, 60, 1); } }
+html[data-gf-no-flash] .mgx-sf-open.mgx-ready, html[data-gf-calm] .mgx-sf-open.mgx-ready { animation: none; }
 .mgx-sf-slot.heard { border-color: #d8a020; box-shadow: 0 0 0 2px #d8a020; }  /* pair-ok */
 .mgx-sf-slot.done { border-color: var(--gf-accent, #3a7a5a); }
 @media (max-width: 599px) { .mgx-st.mgx-sf { --st-h: clamp(150px, calc(100dvh - 480px), 320px); } }
@@ -3781,7 +3821,9 @@ body.touch #say.on { pointer-events: auto; }   /* a tap on the thought band open
 .mgx-code-opt.on { outline: 3px solid var(--gf-accent, #e8b040); outline-offset: 1px; font-weight: 700; }
 @media (max-width: 560px) { .mgx-code-row { grid-template-columns: 1fr; } .mgx-code-opts { justify-content: flex-start; } }
 /* 1.25.2 (鏡屋 P36, mirror-beam at 390x844): on a narrow screen a mini game's message has a fixed two-line box (a longer one scrolls in it) */
-@media (max-width: 560px) { .mgx .mgx-msg { height: 3.4em; min-height: 0; overflow-y: auto; } }
+/* 1.37.0 (水無瀬病院 P36, sort-items / tune-radio at 390x844 in a kit re-sync): the box is held, not only sized: it never grows or shrinks
+   in a flex column (flex none, max-height) and its size ignores its text (contain size), so a long line scrolls inside it */
+@media (max-width: 560px) { .mgx .mgx-msg { height: 3.4em; max-height: 3.4em; min-height: 0; flex: none; overflow-y: auto; contain: size layout; } }
 /* 1.25.2 photo-focus with a stick (cfg.stick, 鏡屋): gauges | the stick (up/down = size, left/right = focus) | the shutter */
 .mgx-photo-pad { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 14px; width: min(460px, 100%); }
 .mgx-photo-gauges { display: grid; gap: 10px; }
@@ -3951,6 +3993,8 @@ body.touch #say.on { pointer-events: auto; }   /* a tap on the thought band open
 .mgx.mgx--photo-full .mgx-photo-read span { background: rgba(0, 0, 0, 0.6); }  /* pair-ok */
 .mgx.mgx--photo-full .mgx-msg { position: absolute; z-index: 3; left: 0; right: 0; bottom: 196px; margin-inline: auto; transform: none; width: fit-content; max-width: calc(100% - 24px); height: auto; margin-block: 0; padding: 4px 12px; border-radius: 6px; background: rgba(0, 0, 0, 0.62); color: #f4efe4; overflow: visible; }  /* pair-ok: centred by margins (the line's 'in' animation moves it with transform) */
 .mgx.mgx--photo-full .mgx-msg:empty { display: none; }
+/* 1.46.5 (鏡屋, P24): the 1.37.0 held box (contain: size) has no size of its own here, where the line is as large as its text: on a phone the message was cut */
+@media (max-width: 560px) { .mgx.mgx--photo-full .mgx-msg { contain: none; max-height: none; overflow: visible; } }
 .mgx.mgx--photo-full .mgx-photo-pad { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; width: auto; margin: 0; padding: 18px max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "stick gauges shutter"; align-items: end; gap: 12px; background: linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.5)); pointer-events: none; }  /* pair-ok */
 .mgx.mgx--photo-full .mgx-photo-pad > * { pointer-events: auto; }
@@ -4008,6 +4052,8 @@ body.touch #say.on { pointer-events: auto; }   /* a tap on the thought band open
 .gf-block-load { position: fixed; inset: 0; z-index: 2600; display: none; align-items: flex-start; justify-content: center; padding: max(16px, 6vh) 16px 16px; background: #0b0f10; color: #eef2ee; overflow: auto; }
 .gf-block-load.on { display: flex; }
 .gf-bl-box { width: min(560px, 100%); display: flex; flex-direction: column; gap: 14px; padding: 22px 24px; border-radius: var(--gf-radius-lg, 16px); background: #161d1f; color: #eef2ee; border: 1px solid #2c3a3c; }
+.gf-bl-pic { display: block; width: 100%; aspect-ratio: 16 / 9; max-height: 30vh; object-fit: cover; border-radius: 8px; image-rendering: pixelated; background: #0b0f10; }   /* 1.33.0: the place as a small dot picture */
+.gf-bl-pic[hidden] { display: none; }
 .gf-bl-kicker { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: 0.06em; color: #f4f0e4; }
 .gf-bl-line { margin: 0; font-size: 17px; line-height: 1.75; color: #dfe6e1; }
 .gf-bl-bar { height: 12px; border-radius: 6px; background: #2a3437; color: #eef2ee; overflow: hidden; }   /* pair-ok */
@@ -4018,5 +4064,15 @@ body.touch #say.on { pointer-events: auto; }   /* a tap on the thought band open
   .gf-block-load { padding-top: 12px; }
   .gf-bl-box { gap: 8px; padding: 14px 18px; }
   .gf-bl-kicker { font-size: 18px; }
+  .gf-bl-box { width: min(860px, 100%); display: grid; grid-template-columns: minmax(0, 36%) minmax(0, 1fr); column-gap: 18px; row-gap: 6px; align-items: start; }
+  .gf-bl-box > * { grid-column: 2; }
+  .gf-bl-box > .gf-bl-pic { grid-column: 1; grid-row: 1 / span 5; align-self: center; aspect-ratio: 4 / 3; max-height: none; }   /* a short landscape phone: the picture beside the text, not a cropped strip */
+  .gf-bl-box > .gf-bl-pic[hidden] ~ * { grid-column: 1 / -1; }
+  .gf-bl-go { justify-self: center; }
   .gf-bl-line { font-size: 15px; line-height: 1.6; }
 }
+
+/* 1.44.0 (出口はこちらです 2026-11-29 (1.6.0) #6): in a chase the HUD keeps to the minimum - no STEP card, no control card, the goal chip one dim line */
+html[data-gf-chase] #gf-ch, html[data-gf-chase] .sg-wrap { display: none !important; }
+html[data-gf-chase] #hud-left { opacity: 0.45; transition: opacity 0.3s; }
+html[data-gf-chase] #hud-left > :not(.pg-hud) { display: none !important; }

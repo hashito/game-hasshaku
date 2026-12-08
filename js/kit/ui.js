@@ -1,4 +1,4 @@
-/* game-kit d62d2ac: js/ui.js — edit in game-kit and run tools/kit-sync.js */
+/* game-kit 4e22c015: js/ui.js — edit in game-kit and run tools/kit-sync.js */
 // Windows and short messages over a first-person game (style: css/kit.css). From ひだまり薬局 js/ui.js.
 // One window at a time; while one is open the controller should not move (pass `isBlocked: () => !!ui.open`).
 //
@@ -66,8 +66,8 @@ export class SayLine {
     const t = this.now(), dur = Math.max(sec, readSec(html));
     if (this.cur && this.cur.html === html) { this.cur.hideAt = Math.max(this.cur.hideAt, t + dur); this.arm(); return; }
     this.q = this.q.filter((x) => x.html !== html);
-    if (o.urgent) { this.q.unshift({ html, dur }); this.clear(this.waitT); this.waitT = null; this.next(true); return; }
-    this.q.push({ html, dur });
+    if (o.urgent) { this.q.unshift({ html, dur, still: o.still }); this.clear(this.waitT); this.waitT = null; this.next(true); return; }
+    this.q.push({ html, dur, still: o.still });   // o.still(): checked when the line's turn comes - false drops it (1.41.2: a stage's remind after the stage moved on)
     while (this.q.length > this.max) { const i = this.q.findIndex((x) => !/class="who"/.test(x.html)); this.q.splice(i >= 0 ? i : 0, 1); }   // a crowded queue drops a thought before a spoken line
     this.next();
   }
@@ -94,7 +94,9 @@ export class SayLine {
       if (!this.waitT) this.waitT = this.timer(() => { this.waitT = null; this.next(); }, (this.cur.readyAt - t) * 1000 + 20);
       return;
     }
-    const n = this.q.shift(); if (!n) return;
+    let n = this.q.shift();
+    while (n && n.still) { let ok = true; try { ok = !!n.still(); } catch { ok = true; } if (ok) break; n = this.q.shift(); }
+    if (!n) return;
     this.cur = { html: n.html, readyAt: t + Math.min(n.dur, readSec(n.html)), hideAt: t + n.dur };
     this.show(n.html, sayText(n.html).length); this.remember(n.html);
     this.arm();

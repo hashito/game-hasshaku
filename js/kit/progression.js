@@ -1,4 +1,4 @@
-/* game-kit 3f1a7d2: js/progression.js — edit in game-kit and run tools/kit-sync.js */
+/* game-kit 4e22c015: js/progression.js — edit in game-kit and run tools/kit-sync.js */
 // Levels / stages, unlocks and goals as plain data + a small state machine (no DOM; runs in Node too).
 // From 飛騨市長 (levels.js: 市長レベル, FEATURES), ひだまり薬局 (goals.js: 段階・信頼・解放) and
 // 未然調書 (goals.js: 段階・タスク・解放). The screens are in progress-ui.js; check with tools/check-progression.mjs.
@@ -11,7 +11,7 @@
 //   validate(DEF) -> ['unlock "x": not defined', ...]  (empty = fine)
 //
 // DEF = { goal: { title, short, sub, meter, unit }, stats: { approval: { name: '支持率', unit: '%', max: 100 } },
-//   levels: [{ id, name, title, text, when: [cond], unlocks: ['key'], gate: true }],   // levels[0] = the start
+//   levels: [{ id, name, title, text, when: [cond], unlocks: ['key'], gate: true, now: 'goal line when only optional goals are open' }],   // levels[0] = the start
 //   unlocks: { key: { name, desc, why, icon } },
 //   goals: [{ id, text, level, when | stat + target, optional, needs: 'unlockKey', where, meaning, weight }] }
 // A cond: { stat, gte | lte | eq, label } | { flag } | { goal } | { all: [..] } | { any: [..] } |
@@ -237,12 +237,19 @@ export class Progression {
   // the goal to show now: the first required, open goal of the current level (then optional ones)
   current() {
     const list = this.goalsOf(this.level).filter((g) => !this.isDone(g.id) && (!g.needs || this.isUnlocked(g.needs)));
-    return list.find((g) => !g.optional) || list[0] || null;
+    // 1.43.1 (夜勤明けの街 2026-11-28 #13): a game can say a goal cannot be started yet (prog.canShow = (goal) => bool, e.g. its task's
+    // canStart): the line then names one that can (required first, else optional), as the STEP card does; with none, as before
+    const can = this.canShow ? list.filter((g) => this.canShow(g)) : list;
+    return can.find((g) => !g.optional) || can[0] || list.find((g) => !g.optional) || list[0] || null;
   }
 
   // one line for a HUD or a hint: the current goal, else the first unmet condition of the next level
   next() {
     const g = this.current();
+    // a level whose required goals are done but optional ones are open can say what the player is here for
+    // (`now`, e.g. "東口から地上へ出る") instead of showing the first optional task as if it were the next step
+    const lv = this.levels[this.s.level];
+    if (g && g.optional && lv && lv.now) return this.L.next(lv.now, 0, 1);
     if (g) {
       const p = this.goalProgress(g);
       return this.L.next(g.text, p.cur, p.need);

@@ -1,4 +1,4 @@
-/* game-kit 1279a7c: js/guide-aids.js — edit in game-kit and run tools/kit-sync.js */
+/* game-kit 4e22c015: js/guide-aids.js — edit in game-kit and run tools/kit-sync.js */
 // What keeps the player oriented (standard 1.14, docs/writing-style.md §7). A player remembers the gist, not every line (出口はこちらです 2026-11-06), so
 // the game marks what matters, says it more than once, and keeps it where it can be read again:
 //   **emphasis**   "**赤い札**" in any text of a game is drawn as a marked word: talks, tasks, thoughts, windows all go through one observer
@@ -82,7 +82,7 @@ export function installGuideAids(ctx, { bus, systems, tasks, stages }) {
   const bars = tasks.filter((t) => t.timer && t.timer.bar);
   const levels = (stages && stages.levels) || [];
   let el = null, doneUntil = 0, doneText = '', lostT = 0, lostSaid = 0, tipUsed = ((stages && stages.facts) || []).some((f) => f.text.includes('地図'));
-  const say = (text, sec) => ctx.monologue(text, sec ?? Math.min(9, 2.4 + String(text).length * 0.09));
+  const say = (text, sec, o) => ctx.monologue(text, sec ?? Math.min(9, 2.4 + String(text).length * 0.09), o);
   const bar = () => {
     if (el) return el;
     el = document.createElement('div'); el.id = 'ga-wait'; el.hidden = true; el.setAttribute('role', 'status');
@@ -123,7 +123,10 @@ export function installGuideAids(ctx, { bus, systems, tasks, stages }) {
   bus.on('stage:up', ({ level } = {}) => {
     lostT = 0; lostSaid = 0;
     const l = levels.find((x) => x.id === level);
-    if (l && l.remind) setTimeout(() => say(l.remind, 6), ctx.qa ? 0 : 1500);
+    // 1.41.2 (出口はこちらです: G08's 「東口を開ける。まず東系統の電気」 was said at the exit, after G09 had opened): the remind is
+    // dropped if its stage is no longer the current one when its turn comes
+    const still = () => !ctx.prog || levels[ctx.prog.index] === l;
+    if (l && l.remind) setTimeout(() => { if (still()) say(l.remind, 6, { still }); }, ctx.qa ? 0 : 1500);
   });
   bus.on('game:start', async ({ resume } = {}) => {
     if (!resume || ctx.qa) return;

@@ -1,4 +1,4 @@
-/* game-kit b995134: js/flavor.js — edit in game-kit and run tools/kit-sync.js */
+/* game-kit 4e22c015: js/flavor.js — edit in game-kit and run tools/kit-sync.js */
 // Flavor lines (standard 1.10; feedback 2026-11-02 「フレーバーテキストを全体に追加するべき。『嫌な匂いがする』など、雰囲気を出す目的」):
 // short thoughts that only set the mood - a smell, a sound, the cold, something out of place - said in the thought band when the player
 // first enters a room, comes near a spot, or has walked a while in silence. They never carry a hint the game needs (that belongs in tasks
@@ -13,6 +13,17 @@
 const pickStage = (l) => (typeof l === 'string' ? null : l.stage ? [].concat(l.stage) : null);
 const textOf = (l) => (typeof l === 'string' ? l : l.text);
 const inStage = (l, stage) => { const s = pickStage(l); return !s || s.includes(stage); };
+// 1.39.5: the words of tools/cue-order.mjs (P58): a line that names a sound needs that sound 0.35-4 s before it
+const SOUND_WORDS = /(音が|音を|音だ|音。|水音|鳴っ|鳴る|聞こえ|はねた|叩く|叩いた|きしむ|きしん|鼻歌|声がし|ノック|ぶつかる音|触れ合う)/;
+const NOT_SOUND = /(聞こえない|音がしない|音もしない|無音)/;
+export const flavorSoundy = (t) => SOUND_WORDS.test(t) && !NOT_SOUND.test(t);
+// a js/step-sound.js NOISES name (or 'creak', an Audio method) that fits the words of the line; "sound" on the line chooses its own
+export function flavorNoise(t) {
+  const R = [[/床板|板が/, 'creakFloor'], [/鈴/, 'suzu'], [/鐘/, 'bell'], [/ノック|叩/, 'knock'], [/足音|踏|歩/, 'footsteps'], [/布|擦れ|衣/, 'cloth'], [/はね|跳ね|水/, 'splash'], [/滴|しずく|垂れ/, 'drip'],
+    [/床板|板が/, 'creakFloor'], [/きし|軋/, 'creak'], [/戸|扉|襖|障子/, 'slide'], [/紙|かさ/, 'rustle'], [/落ち|倒れ|ぶつか/, 'thud'], [/声|呼|名前|囁|ささや/, 'whisper'], [/ガラス|硝子/, 'glass'], [/引っか|爪/, 'scratch'], [/トタン|金属|鉄/, 'rattle']];
+  for (const [re, n] of R) if (re.test(t)) return n;
+  return 'thud';
+}
 
 // the decisions, without the game (test/flavor.test.mjs): tick(dt, where) -> a line to say now, or null
 export class FlavorPicker {
@@ -79,7 +90,28 @@ export function installFlavor(ctx, data) {
     // ctx.sayBusy: functions a game adds when it has its own queue of lines (tidegate's radio): a mood line waits for them
     const busy = !!(ui && ui.sayLine && (ui.sayLine.cur || ui.sayLine.q.length)) || (ctx.sayBusy || []).some((f) => { try { return !!f(); } catch { return false; } });
     const t = picker.tick(Math.min(dt, 0.25), { stage: stageId(), room: ctx.state.room, x: p.x, z: p.z, floor: ctx.world && typeof ctx.world.floorOf === 'function' ? ctx.world.floorOf(p.y) : ctx.floor || 0, busy, blocked });
-    if (t) { ctx.monologue(t, 4.5); ctx.bus.emit('flavor:said', { text: t }); }
+    if (t) { sayLine(t); ctx.bus.emit('flavor:said', { text: t }); }
+  };
+  // 1.39.5 (kit 1.39 rollout, ことりばこ P58 「遠くで、雪が枝から落ちる音がした。」 with no sound): a mood line that names a sound plays one
+  // first (ctx.cueThenSay, 0.9 s lead) - the line's own "sound" (a ctx.audio.noise name or a ctx.audio method), else one picked from its words
+  const soundOf = new Map();
+  const note = (l) => { if (l && typeof l === 'object' && l.sound && l.text) soundOf.set(l.text, l.sound); };
+  for (const g of [data.rooms || {}, data.stages || {}]) for (const k of Object.keys(g)) (g[k] || []).forEach(note);
+  (data.idle || []).forEach(note);
+  for (const sp of data.spots || []) if (sp.sound) [].concat(sp.text || [], sp.lines || []).forEach((tx) => soundOf.set(textOf(tx), sp.sound));
+  const sayLine = (t) => {
+    if (!flavorSoundy(t)) { ctx.monologue(t, 4.5); return; }
+    const a = ctx.audio || {}, cam = ctx.camera, ang = Math.random() * Math.PI * 2, d = 3 + Math.random() * 3;
+    const own = /自分の|私の|息の/.test(t);   // the player's own steps / breath: at the player, not off to one side
+    const pos = !own && cam && cam.position && cam.position.clone ? cam.position.clone().add({ x: Math.cos(ang) * d, y: -0.6, z: Math.sin(ang) * d }) : null;
+    const name = soundOf.get(t) || flavorNoise(t);
+    const play = () => {
+      if (typeof a[name] === 'function' && name !== 'noise') return ctx.sound ? ctx.sound(name, pos) : a[name](pos);
+      if (typeof a.noise === 'function') return a.noise(name, { pos, gain: 0.7 });
+      if (typeof a.creak === 'function') return ctx.sound ? ctx.sound('creak', pos) : a.creak(pos);
+    };
+    if (ctx.cueThenSay && (typeof a.noise === 'function' || typeof a[name] === 'function' || typeof a.creak === 'function')) ctx.cueThenSay(play, t, { sec: 4.5 });
+    else ctx.monologue(t, 4.5);
   };
   return { picker, update };
 }

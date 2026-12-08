@@ -1,4 +1,4 @@
-/* game-kit f89b1fcd: js/world-from-plan.js — edit in game-kit and run tools/kit-sync.js */
+/* game-kit 4e22c015: js/world-from-plan.js — edit in game-kit and run tools/kit-sync.js */
 // The standard world builder (docs/standard-3d.md, layer "world"): plan.json (rooms, corridors, doors, stations) -> THREE objects,
 // colliders, doors that open and a room lookup. Boxes only: floors, ceilings, walls with door gaps and lintels, door panels, task
 // stations. The look is a flat palette per room kind + the preset lighting; richer looks (texture-library, props, env-props) are added
@@ -130,8 +130,13 @@ export function buildWorld(plan, o = {}) {
         else box(T, H, len, wallM, fixed, y0 + H / 2, mid, true, `wall:${r.id}:${edge}`);
         if (outdoor) {
           const nb = neighbourAt(r, edge, mid, rooms);
-          const look = r.edge || (nb ? 'hedge' : roomLook(r).edge || 'trees');   // rooms[].edge; between two rooms a hedge; outside: the room type's look, else trees
-          edges.push({ room: r.id, edge, from: axis === 'x' ? [a, fixed] : [fixed, a], to: axis === 'x' ? [b, fixed] : [fixed, b], shared: !!nb, look, y: y0 });
+          // rooms[].edge; between two rooms a hedge; outside: the room type's look, else trees. 1.35.0 'urban': building fronts on the
+          // outer edge and a barricade (wrecks, barriers, a fence) between two outdoor rooms - no edge of a street is an invisible wall
+          // 1.37.11 (夜勤明けの街 1.5.1 「車やもので塞いでください」): rooms[].roads = the outer sides where the street goes on ('n'/'s'/'e'/'w'):
+          // there the road runs on past the edge between buildings (look 'road') - the game piles its wreckage on the line
+          const look = !nb && Array.isArray(r.roads) && r.roads.includes(edge) ? 'road' : r.edge === 'urban' ? (nb ? 'barricade' : 'urban') : r.edge || (nb ? 'hedge' : roomLook(r).edge || 'trees');
+          const road = look === 'road' ? roadRoom(r, edge, a, b, fixed, axis, rooms) : null;
+          edges.push({ room: r.id, edge, from: axis === 'x' ? [a, fixed] : [fixed, a], to: axis === 'x' ? [b, fixed] : [fixed, b], shared: !!nb, look, y: y0, ...(road || {}) });
         }
       }
       if (outdoor) continue;   // no lintels over outdoor openings
@@ -306,7 +311,7 @@ export function buildWorld(plan, o = {}) {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.1, 0.5), stationM);
     mesh.position.y = 0.55; mesh.name = `station:${s.id}`; mesh.userData.interact = { kind: 'station', id: s.id, label: s.label, ...(s.talk ? { talk: true } : {}), ...(s.reach ? { reach: s.reach } : {}) };   /* 1.20.3: plan station "talk": true (a person to speak to) / "reach": m */
     place(mesh, s.room, s.x, s.z);
-    const col = { box: new THREE.Box3().setFromObject(mesh), off: false };
+    const col = { box: new THREE.Box3().setFromObject(mesh), off: false, station: s.id };   // 1.37.10: the person who is this station stands in it (js/npc-audit.js)
     colliders.push(col);
     interactables.push(mesh);
     if (s.look) { const R = roomsById.get(s.room); dressStation(s, R.room, mesh, col, group, R.y); }   // s.look / s.mount: the thing itself, not the green box (standard 1.10.15, js/station-looks.js)
@@ -371,7 +376,10 @@ export function buildWorld(plan, o = {}) {
       for (const sw of [-1, 1]) add(sz(L, 0.05, 0.05), railM, mid, side + sw * (W / 2 + 0.06), y0 + 0.93);
       add(sz(0.05, W + 0.12, 0.05), railM, far, side, y0 + 0.93);
     }
-    const hit = new THREE.Mesh(sz(L, W, up && !ladder ? 2.0 : up ? 1.8 : 0.9), hitM); hit.position.set(...at(mid, side, y0 + (up ? 1.0 : 0.45)));
+    // 1.39.6 (夜勤明けの街: the shaft ladder EV12 and the cellar hatch ST_KCHIKA were [E]-able only when looked at from the front and down):
+    // the way down is a box up to the eye as well (1.6 m, inside its rails), so it is picked from every side one can climb from, looking
+    // ahead or down - tools/ladder-aim.mjs, check-playtest P66
+    const hit = new THREE.Mesh(sz(L, W, up && !ladder ? 2.0 : up ? 1.8 : 1.6), hitM); hit.position.set(...at(mid, side, y0 + (up ? 1.0 : 0.8)));
     // the room's pendant hangs off the flight, over where the player arrives (its cord must not run through the steps)
     const lampU = near - sgn * 0.45;
     for (const k of ['lamp', 'lampshade', 'lampbulb', 'lampcord']) { const o = group.getObjectByName(`${k}:${R.id}`); if (o) { if (alongX) o.position.x = lampU; else o.position.z = lampU; } }
@@ -524,13 +532,44 @@ export function pickInteractableAt(camera, interactables, x, y, w, h, reach = 2.
   return sel ? { object: sel.cand.obj, ...sel.cand.obj.userData.interact, distance: sel.dist, via: sel.via } : null;
 }
 
+// 1.37.11: how far a 'road' edge's asphalt may run (rooms[].roadLen, else 16 m) without entering another room of the floor, and which
+// of its two rows of buildings (3 m deep) would stand in a room (those are left out: that room's own wall is the kerb there)
+export function roadRoom(r, edge, a, b, fixed, axis, rooms) {
+  const out = edge === 'n' || edge === 'w' ? -1 : 1, fl = r.floor || 0, others = rooms.filter((q) => q !== r && (q.floor || 0) === fl);
+  const hits = (x0, x1, z0, z1) => others.some((q) => q.x < Math.max(x0, x1) - 0.01 && q.x + q.w > Math.min(x0, x1) + 0.01 && q.z < Math.max(z0, z1) - 0.01 && q.z + q.d > Math.min(z0, z1) + 0.01);
+  const rect = (t0, t1, v0, v1) => (axis === 'x' ? [t0, t1, fixed + out * v0, fixed + out * v1] : [fixed + out * v0, fixed + out * v1, t0, t1]);
+  let len = r.roadLen || 16;
+  while (len > 2 && hits(...rect(a, b, 0, len))) len -= 1;
+  return { roadLen: len, sideLo: !hits(...rect(a - 3, a, 0, len)), sideHi: !hits(...rect(b, b + 3, 0, len)) };
+}
+
 // the standard look of outdoor edges (the colliders are the plan's walls; this only draws): trees = a row of cedars outside the edge,
 // hedge = a clipped hedge on the line, fence = posts and two rails, stone = a low stone wall, none = nothing (the game dresses world.edges)
 const EDGE_MATS = {};
 const edgeMat = (k, c) => (EDGE_MATS[k] ||= new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 }));
 export function dressEdges(group, edges, colliders = []) {
   const trees = [];
+  // 1.35.0: the many small boxes of the building fronts and barricades go into one instanced mesh per material (a street of
+  // fronts is hundreds of boxes: one draw call each would be too many on a phone)
+  const batches = new Map();
+  const inst = (w, h, d, mt, px, py, pz) => { let B = batches.get(mt); if (!B) batches.set(mt, (B = [])); B.push([w, h, d, px, py, pz]); };
+  // 1.37.11: a 'road' edge: the asphalt goes on 16 m past the line, buildings along both sides of it and one across its far end
+  const roadMat = edgeMat('road', 0x1c1c1e), all = [];
   for (const e of edges) {
+    if (e.look !== 'road') { all.push(e); continue; }
+    const [x0, z0] = e.from, [x1, z1] = e.to, o = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }[e.edge], y = e.y || 0, ROAD = e.roadLen || 16;
+    const alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0), len = Math.hypot(x1 - x0, z1 - z0);
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(alongX ? len : ROAD, 0.1, alongX ? ROAD : len), roadMat);
+    slab.position.set((x0 + x1) / 2 + (o[0] * ROAD) / 2, y - 0.05, (z0 + z1) / 2 + (o[1] * ROAD) / 2); slab.receiveShadow = true; slab.name = `edge:${e.room}:${e.edge}:road`; group.add(slab);
+    const far = (p) => [p[0] + o[0] * ROAD, p[1] + o[1] * ROAD];
+    all.push({ ...e, look: 'urban', from: far(e.from), to: far(e.to) });
+    // the two sides: from the line outward, the buildings on the far side of each kerb ('from' is the lower end, 'to' the higher one)
+    const lo = alongX ? 'w' : 'n', hi = alongX ? 'e' : 's';
+    const side = (p, ed) => { const q = far(p), a = [Math.min(p[0], q[0]), Math.min(p[1], q[1])], b = [Math.max(p[0], q[0]), Math.max(p[1], q[1])]; all.push({ room: e.room, edge: ed, from: a, to: b, shared: false, look: 'urban', y }); };
+    if (e.sideLo !== false) side(e.from, lo);
+    if (e.sideHi !== false) side(e.to, hi);
+  }
+  for (const e of all) {
     const [x0, z0] = e.from, [x1, z1] = e.to, len = Math.hypot(x1 - x0, z1 - z0), alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0);
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, y = e.y || 0;
     const out = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }[e.edge];
@@ -541,6 +580,37 @@ export function dressEdges(group, edges, colliders = []) {
       const n = Math.max(1, Math.round(len / 2));
       for (let i = 0; i <= n; i++) { const t = i / n; add(0.1, 1.1, 0.1, edgeMat('post', 0x4a3a2a), x0 + (x1 - x0) * t, y + 0.55, z0 + (z1 - z0) * t); }
       for (const hy of [0.45, 0.95]) add(alongX ? len : 0.05, 0.06, alongX ? 0.05 : len, edgeMat('post', 0x4a3a2a), cx, y + hy, cz);
+    } else if (e.look === 'urban') {
+      // 1.35.0 (夜勤明けの街 #7 「外について何もない空間に行けない感じ」): a row of building fronts just outside the edge - each its own
+      // width, height and colour, dark windows in rows, a shutter at street level now and then - so the edge reads as "buildings"
+      let t = 0, i = 0; const seed = Math.round(cx * 31 + cz * 17);
+      while (t < len - 0.2) {
+        const k = ((seed + i * 7919) % 97) / 97, w = Math.min(len - t, 4 + k * 4), h = 6 + ((seed + i * 131) % 5) * 1.1, d = 3;
+        const mid = t + w / 2, px = x0 + (x1 - x0) * (mid / len) + out[0] * (d / 2 + 0.05), pz = z0 + (z1 - z0) * (mid / len) + out[1] * (d / 2 + 0.05);
+        inst(alongX ? w - 0.1 : d, h, alongX ? d : w - 0.1, edgeMat(`bld${i % 4}`, [0x3a3632, 0x2e3236, 0x463e34, 0x34302e][i % 4]), px, y + h / 2, pz);
+        // the windows: dark panes on the face toward the street (a few lit), and a shutter or a door at the foot
+        const face = (fx, fz) => [px - out[0] * (d / 2 + 0.02) + fx, pz - out[1] * (d / 2 + 0.02) + fz];
+        const rows = Math.floor((h - 2.6) / 1.6), cols = Math.max(1, Math.floor(w / 1.6));
+        for (let rr = 0; rr < rows; rr++) for (let cc = 0; cc < cols; cc++) {
+          const along = -w / 2 + (cc + 0.5) * (w / cols), lit = ((seed + i * 13 + rr * 7 + cc * 3) % 23) === 0;
+          const [fx, fz] = face(alongX ? along : 0, alongX ? 0 : along);
+          inst(alongX ? 0.8 : 0.04, 0.9, alongX ? 0.04 : 0.8, edgeMat(lit ? 'win-lit' : 'win', lit ? 0x8a7a48 : 0x101418), fx, y + 3 + rr * 1.6, fz);
+        }
+        const [sx, sz] = face(0, 0);
+        inst(alongX ? Math.min(w - 0.8, 3) : 0.05, 2.4, alongX ? 0.05 : Math.min(w - 0.8, 3), edgeMat('shutter', 0x5a5e60), sx, y + 1.2, sz);
+        t += w; i++;
+      }
+    } else if (e.look === 'barricade') {
+      // between two outdoor rooms: concrete barriers, a wrecked car every few metres and a tall fence behind - plainly closed
+      const n = Math.max(1, Math.round(len / 2.2));
+      for (let j = 0; j < n; j++) {
+        const tt = (j + 0.5) / n, px = x0 + (x1 - x0) * tt, pz = z0 + (z1 - z0) * tt, car = j % 3 === 1;
+        if (car) { inst(alongX ? 3.6 : 1.7, 0.75, alongX ? 1.7 : 3.6, edgeMat('wreck', 0x4a2c26), px, y + 0.55, pz); inst(alongX ? 1.8 : 1.5, 0.55, alongX ? 1.5 : 1.8, edgeMat('wreck2', 0x2a2422), px, y + 1.2, pz); }
+        else inst(alongX ? 2.0 : 0.6, 0.85, alongX ? 0.6 : 2.0, edgeMat('barrier', 0x8a8a84), px, y + 0.42, pz);
+      }
+      const m = Math.max(1, Math.round(len / 2.5));
+      for (let j = 0; j <= m; j++) { const tt = j / m; inst(0.08, 2.4, 0.08, edgeMat('fence', 0x5a6064), x0 + (x1 - x0) * tt + out[0] * 0.7, y + 1.2, z0 + (z1 - z0) * tt + out[1] * 0.7); }
+      for (const hy of [0.2, 1.2, 2.3]) inst(alongX ? len : 0.05, 0.05, alongX ? 0.05 : len, edgeMat('fence', 0x5a6064), cx + out[0] * 0.7, y + hy, cz + out[1] * 0.7);
     } else if (e.look === 'trees') {
       const n = Math.max(1, Math.round(len / 2.4));
       for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, k = ((i * 7919 + Math.round(cx * 13 + cz * 7)) % 100) / 100; trees.push([x0 + (x1 - x0) * t + out[0] * (1.3 + k), y, z0 + (z1 - z0) * t + out[1] * (1.3 + k), 0.8 + k * 0.5]); }
@@ -553,6 +623,14 @@ export function dressEdges(group, edges, colliders = []) {
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
     trees.forEach(([x, y, z, s], i) => { m4.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(s, s * 2.4, s)); tm.setMatrixAt(i, m4); m4.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(s, s, s)); cm.setMatrixAt(i, m4); });
     tm.name = 'edge:trees'; cm.name = 'edge:trees'; tm.castShadow = cm.castShadow = true; group.add(tm, cm);
+  }
+  if (batches.size) {
+    const unit = new THREE.BoxGeometry(1, 1, 1), m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
+    for (const [mt, list] of batches) {
+      const im = new THREE.InstancedMesh(unit, mt, list.length);
+      list.forEach(([w, h, d, px, py, pz], i) => { m4.compose(new THREE.Vector3(px, py, pz), q, new THREE.Vector3(w, h, d)); im.setMatrixAt(i, m4); });
+      im.name = 'edge:urban'; im.castShadow = false; im.receiveShadow = true; im.computeBoundingSphere(); group.add(im);
+    }
   }
   void colliders;
   return trees.length;

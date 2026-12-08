@@ -1,4 +1,4 @@
-/* game-kit 5bb24a6d: js/toast-lane.js — edit in game-kit and run tools/kit-sync.js */
+/* game-kit 4e22c015: js/toast-lane.js — edit in game-kit and run tools/kit-sync.js */
 // Toast lane (rule U27, docs/hud-slots.md): ONE place for every short notification, so it never lands on the clock, the sensors or the menu.
 // The lane is the top-centre HUD slot (#hs-tc): hud-slots.js puts it BELOW the taller of the top stacks that it would touch and keeps it above the
 // prompt / action cluster. Everything that used to be its own floating box (toasts, side-job notes, pick-up cards, "carrying" hint, "click to return")
@@ -41,6 +41,7 @@ export class LaneModel {
     this.now = o.now || (() => (typeof performance !== "undefined" ? performance.now() : Date.now()));
     this.items = [];   // all live items, arrival order. item: { id, key, kind, html, text, prio, ttl, count, shown, left, since }
     this.seq = 0;
+    this.held = false;   // 1.44.0: while a monster chases nothing but a reading card is on screen; the rest waits, its time kept
   }
   // spec: { kind, html | text, key, prio, ttl, sticky, cls, title }; returns the item (an existing one when it is a repeat)
   push(spec) {
@@ -77,6 +78,7 @@ export class LaneModel {
   // Decide what is on screen: fill free places by priority (then arrival); a waiting item with a STRICTLY higher priority than the lowest visible one
   // takes its place (that one goes back to waiting, its remaining time kept); equal priority waits its turn.
   fill() {
+    if (this.held) { for (const i of this.items) { if (i.shown && !isRead(i.cls)) i.shown = false; else if (!i.shown && isRead(i.cls)) { i.shown = true; i.since = this.now(); } } return this.visible(); }
     let vis = this.visible();
     while (vis.length > this.places) {   // the lane shrank (short screen): the lowest priority, newest give way
       const w = vis.sort((a, b) => a.prio - b.prio || b.id - a.id)[0];
@@ -138,6 +140,8 @@ export class ToastLane {
     }));
   }
   get calm() { return typeof this.o.calm === "function" ? !!this.o.calm() : !!this.o.calm; }
+  // 1.44.0 (出口はこちらです 2026-11-29 (1.6.0) #6): hold(true) takes every notice off the screen (they wait, their time kept); hold(false) shows them again
+  hold(on) { on = !!on; if (this.model.held === on) return; this.model.held = on; this.model.fill(); this.render(); }
   // push('text') | push({ kind, html, text, title, key, prio, ttl, sticky })
   push(spec, kind) {
     if (typeof spec === "string") spec = { html: spec, kind: kind || "toast" };

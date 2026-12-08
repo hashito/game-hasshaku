@@ -1,4 +1,4 @@
-/* game-kit 1b8c7db: js/recipes-data.js — edit in game-kit and run tools/kit-sync.js */
+/* game-kit 4e22c015: js/recipes-data.js — edit in game-kit and run tools/kit-sync.js */
 // The "recipes" of the standard (standard 1.5): the content parts that were copied around by hand (props, env-props, texture-library, ambience, openables) switched on from game.json,
 // pure side (names, plan -> models, checks). js/recipes.js is the THREE / Web Audio side. game.json:
 //   "recipes": {
@@ -38,6 +38,8 @@ export function checkRecipes(recipes, plan, opts = {}) {
       if (!f.kind) { warns.push(`furniture "${f.id}": no kind (recipes.props has nothing to build)`); continue; }
       if (!PROP_KINDS[f.kind]) errors.push(`furniture "${f.id}": kind "${f.kind}" is not one of ${Object.keys(PROP_KINDS).join(', ')}`);
       if (ids.has(f.id)) errors.push(`furniture "${f.id}": duplicate id`); ids.add(f.id);
+      // 1.41.0 (出口はこちらです 2026-11-28 #1 #3 「椅子の向きが逆」「機械が少し斜め」): rot is in degrees; 3.1416 / 1.5708 turned the chair 3 degrees, not around
+      if (f.rot && Math.abs(f.rot) < 6.3 && [1, 2, 3, 4].some((k) => Math.abs(Math.abs(f.rot) - (k * Math.PI) / 2) < 0.01)) errors.push(`furniture "${f.id}": rot ${f.rot} looks like radians - rot is in degrees (90, 180, -90)`);
       const r = rooms.get(f.room);
       if (!r) errors.push(`furniture "${f.id}": room "${f.room}" is not in plan.json`);
       else if (f.x < r.x || f.x > r.x + r.w || f.z < r.z || f.z > r.z + r.d) errors.push(`furniture "${f.id}": its centre (${f.x}, ${f.z}) is outside room "${f.room}"`);

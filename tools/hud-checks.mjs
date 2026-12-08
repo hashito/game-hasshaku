@@ -52,17 +52,30 @@ export function mgStableSource(id) {
     const run = g.runMinigame(t); await new Promise((r) => setTimeout(r, 700));
     const host = document.getElementById('mg-custom') || document.querySelector('.mgx'); if (!host) { ${mgOldClose} return { type: (t.minigame || {}).type, open: false }; }
     const ctl = [...host.querySelectorAll('[role=slider], button:not(.mgx-close), input, select, canvas, [draggable=true], [data-k]')].filter((e) => e.getBoundingClientRect().width > 2);
-    const at = () => ctl.map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top]; });
-    const before = at(), moved = [];
+    // 1.41.1: a control drawn turned (a knob: transform rotate) is measured by its parent - its own box changes as it turns, not as it moves
+    const box = (e) => (getComputedStyle(e).transform !== 'none' && e.parentElement ? e.parentElement : e);
+    const at = () => ctl.map((e) => { const r = box(e).getBoundingClientRect(); return [r.left, r.top]; });
+    // 1.41.1 (出口はこちらです P36: the radio knob "moved" 5-11 px with any text, because the panel was still opening): wait until
+    // the controls stand still (two reads 100 ms apart, up to 2 s) before the text is made longer
+    // 1.41.2 (出口はこちらです 1.5.1: P36 5 px on T_CCTV only inside the full run, never alone - the panel's open / shake animation was
+    // still running on a loaded machine): no animation may run on a control or a box round it when a read is taken
+    const animating = () => (document.getAnimations ? document.getAnimations() : []).some((a) => a.playState === 'running' && a.effect && a.effect.target && ctl.some((c) => a.effect.target === c || a.effect.target.contains(c)));
+    const settle = async () => { for (let i = 0, last = JSON.stringify(at()); i < 30; i++) { await new Promise((r) => setTimeout(r, 100)); const now = JSON.stringify(at()); if (now === last && !animating()) break; last = now; } };
+    await settle();
+    let before = at(); const moved = [];
     const texts = [...host.querySelectorAll('[aria-live], .mgx-msg, .mgx-body p, .mgx-body output, .mgx-body [class*=heard], .mgx-body [class*=cap]')];
     for (const el of texts) {
       const old = el.textContent, long = ('「……聞こえるか……」声だ。そのまま止める。' + (old || '')).slice(0, Math.max(30, (old || '').length * 2));
+      await settle(); before = at();
       el.textContent = long; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      for (let i = 0; i < 15 && animating(); i++) await new Promise((r) => setTimeout(r, 100));
       const now = at(); now.forEach((p, i) => { const d = Math.hypot(p[0] - before[i][0], p[1] - before[i][1]); if (d > 2) moved.push((el.className || el.tagName) + ' -> ' + (ctl[i].className || ctl[i].tagName) + ' ' + Math.round(d) + 'px'); });
       el.textContent = old; await new Promise((r) => requestAnimationFrame(r));
     }
+    // 1.39.2 (水無瀬病院 第 5 回 #4 「つまみはまるで良い」): a knob / dial you turn is drawn round in every style (the dot rule squared it)
+    const square = [...host.querySelectorAll('[class*="knob"], [class*="dial"]')].filter((e) => e.offsetWidth > 30 && Math.abs(e.offsetWidth - e.offsetHeight) < 4).filter((e) => { const r = getComputedStyle(e).borderTopLeftRadius, v = parseFloat(r) || 0; return (/%/.test(r) ? v / 100 * e.offsetWidth : v) < e.offsetWidth * 0.45; }).map((e) => e.className);   // 1.39.7: a radius in % (50%) is a share of the width (1.40.4: the .map had slipped into this comment, so the pass threw)
     ${mgCloseJs('host')} await Promise.race([run, new Promise((r) => setTimeout(r, 800))]);
-    return { type: (t.minigame || {}).type, open: true, controls: ctl.length, texts: texts.length, moved: [...new Set(moved)].slice(0, 6) };
+    return { type: (t.minigame || {}).type, open: true, controls: ctl.length, texts: texts.length, moved: [...new Set(moved)].slice(0, 6), square };
   })()`;
 }
 
@@ -100,8 +113,10 @@ export function mgFitSource(id) {
       const h = root.querySelector('.mgx-help'), helpCut = !!h && getComputedStyle(h).display !== 'none' && (h.scrollHeight > h.clientHeight + 1 || h.scrollWidth > h.clientWidth + 1 || getComputedStyle(h).textOverflow === 'ellipsis');
       full = { cover: Math.round(cover * 1000) / 1000, overlaps, helpCut, help: h ? h.textContent.trim() : '' };
     }
+    // P77 (1.45.0, 出口はこちらです 1.7.0 「ベルのミニゲームが画面中央でなく端に表示される」): where the frame sits - left / right / top / bottom gaps
+    const fr = (() => { const box = root.matches('.mgx') ? root : (root.querySelector('.mgx') || root.firstElementChild || root); const r = box.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(W - r.right), t: Math.round(r.top), b: Math.round(H - r.bottom), w: Math.round(r.width) }; })();
     ${mgCloseJs('root')} await Promise.race([run, new Promise((r) => setTimeout(r, 800))]);
-    return { type: (t.minigame || {}).type, open: true, scroll: Math.round(scroll), off: off.slice(0, 6), full };
+    return { type: (t.minigame || {}).type, open: true, scroll: Math.round(scroll), off: off.slice(0, 6), full, frame: fr };
   })()`;
 }
 

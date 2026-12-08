@@ -1,4 +1,4 @@
-/* game-kit 96bae95: js/spot-fx.js — edit in game-kit and run tools/kit-sync.js */
+/* game-kit 4e22c015: js/spot-fx.js — edit in game-kit and run tools/kit-sync.js */
 // "It saw you" effects (standard 1.9): the moment a monster notices the player, the screen answers. A small library of named effects, chosen per
 // game or per monster, combinable, gentler in calm mode, and open to a game's own.
 //   game.json      "spotFx": "red-flash"                                  (every monster; default: none beyond the standard spook + glitch)
@@ -49,11 +49,15 @@ registerSpotFx('heartbeat', (h, s, env) => {
   const d = el(h, `background:radial-gradient(ellipse at center, transparent 45%, rgba(90,0,0,${k(s, 0.35, 0.7)}) 100%)`);
   return anim(d, [{ opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 0.2, offset: 0.3 }, { opacity: 1, offset: 0.42 }, { opacity: 0 }], s.ms || 1400);
 }, '鼓動');
+// 1.45.0 (出口はこちらです 1.7.0 「敵が出る時に重くなる」): one canvas, made once and kept - a new full-screen 2D canvas with its
+// blend layer every time it saw you cost a long frame right at the monster's entrance
+let staticFx = null;
 registerSpotFx('static', (h, s) => {
-  const c = document.createElement('canvas'); c.width = 160; c.height = 90; c.style.cssText = `position:absolute;inset:0;width:100%;height:100%;pointer-events:none;image-rendering:pixelated;mix-blend-mode:screen;opacity:${k(s, 0.25, 0.55)}`; h.appendChild(c);
-  const g = c.getContext('2d'), img = g.createImageData(160, 90); let on = true;
-  const tick = () => { if (!on) return; for (let i = 0; i < img.data.length; i += 4) { const v = Math.random() * 255; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; } g.putImageData(img, 0, 0); requestAnimationFrame(tick); };
-  tick(); const ms = s.ms || 700; anim(c, [{ opacity: c.style.opacity }, { opacity: 0 }], ms, () => { on = false; c.remove(); }); return ms;
+  if (!staticFx) { const c = document.createElement('canvas'); c.width = 160; c.height = 90; const g = c.getContext('2d'); staticFx = { c, g, img: g.createImageData(160, 90), run: 0 }; }
+  const S = staticFx, c = S.c, run = ++S.run;
+  c.style.cssText = `position:absolute;inset:0;width:100%;height:100%;pointer-events:none;image-rendering:pixelated;mix-blend-mode:screen;opacity:${k(s, 0.25, 0.55)}`; h.appendChild(c);
+  const tick = () => { if (S.run !== run) return; const d = S.img.data; for (let i = 0; i < d.length; i += 4) { const v = Math.random() * 255; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; } S.g.putImageData(S.img, 0, 0); requestAnimationFrame(tick); };
+  tick(); const ms = s.ms || 700; anim(c, [{ opacity: c.style.opacity }, { opacity: 0 }], ms, () => { if (S.run === run) { S.run++; c.remove(); } }); return ms;
 }, '砂嵐');
 registerSpotFx('glitch', (h, s, env) => {
   const ms = s.ms || 700, n = 9;

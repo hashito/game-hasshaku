@@ -1,4 +1,4 @@
-/* game-kit 5bb24a6d: js/control-help.js — edit in game-kit and run tools/kit-sync.js */
+/* game-kit 4e22c015: js/control-help.js — edit in game-kit and run tools/kit-sync.js */
 // Controls help (standard 1.17.0, from 水無瀬病院 #16 / #17 / #22: 「操作方法をメニューで表示して」「C またはボタンでしゃがむなどを教えて」
 // 「走れるようになったりライトを直したりの操作が分かりづらい」). Two parts, installed by game-core for every 3D game:
 //   - 操作方法 in the pause menu: every control of this game (game.json "controls"), keyboard / touch / pad as the player is using now;
@@ -92,7 +92,7 @@ export function installControlHelp(ctx) {
     if ((o.once ?? true) && seen.has(k)) return false;
     seen.add(k);
     if (card && cur === k) { close(); }            // the same hint again (once: false): shown fresh
-    if (card || queue.length) { if (!queue.some(([q]) => q === k)) queue.push([k, o]); more(); return true; }
+    if (card || queue.length || ctx.chaseQuiet) { if (!queue.some(([q]) => q === k)) queue.push([k, o]); more(); return true; }   // 1.44.0: in a chase it waits
     show(k, o);
     return true;
   };
@@ -103,6 +103,7 @@ export function installControlHelp(ctx) {
   if (ctx.bus) {
     ctx.bus.on('player:crouch', () => used('KeyC'));
     ctx.bus.on('player:light', () => used('KeyF'));
+    ctx.bus.on('hud:chase', ({ on }) => { if (!on && !card && queue.length) { const [k, o] = queue.shift(); show(k, o); } });   // 1.44.0: what waited during the chase
     ctx.bus.on('stage:up', ({ level }) => { const g = controls.gate || {}; for (const [k, at] of Object.entries(g)) if (at === level) ctx.controlHint(k, { why: 'できるようになった。' }); });
   }
   return { close };

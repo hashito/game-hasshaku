@@ -1,4 +1,4 @@
-/* game-kit 1b8c7db: js/props.js — edit in game-kit and run tools/kit-sync.js */
+/* game-kit 4e22c015: js/props.js — edit in game-kit and run tools/kit-sync.js */
 // Procedural props. The general helpers and the desk / locker / telephone / bin / cardboard box are
 // reused from みる風車 (game-miru-fusha, js/props.js); the office furniture below them (steel desk,
 // chairs, shelves, monitor, printer, vending machine, ...) was added for the police station.
@@ -346,14 +346,20 @@ export function steelDesk(T, w = 1.4, d = 0.7, h = 0.72) {
   add(g, bb(0.42, 0.04, ud), body, ux, 0.02, 0);
   add(g, bb(0.03, h - 0.08, d - 0.04), body, -w / 2 + 0.03, (h - 0.08) / 2, 0);
   add(g, bb(w - 0.1, 0.3, 0.02), body, 0, h - 0.25, d / 2 - 0.03); // modesty panel (far side)
+  // 1.43.0 (#6): the rubber edge band round the top and a recessed kick plate under the drawer unit
+  const edge = M(0x2b2d2c, { roughness: 0.7 });
+  for (const s of [-1, 1]) add(g, bb(w + 0.006, 0.022, 0.008, 0.003), edge, 0, h - 0.03, s * (d / 2 + 0.002));
+  for (const s of [-1, 1]) add(g, bb(0.008, 0.022, d, 0.003), edge, s * (w / 2 + 0.002), h - 0.03, 0);
+  add(g, bb(0.4, 0.05, 0.012, 0.002), edge, ux, 0.045, -ud / 2 + 0.03);
   const out = finish(g, [boxFrom(w, h, d)], 'desk');
   out.userData.front = -1; // the sitter's side (layout-rules.js: the strip in front must be free)
   const handle = pm('steel', 0x3a3a3a);
-  const dh = (uh - 0.06) / 3;
+  // 1.43.3 (P71): the stack stands on the base plate (top 0.04 m); it hung 2-3.5 cm over it
+  const dh = (uh - 0.048) / 3;
   out.userData.drawers = [];
   for (let i = 0; i < 3; i++) {
     const dr = drawer(0.38, dh - 0.01, ud - 0.06, body, handle);
-    dr.position.set(ux, uh - (i + 0.5) * dh, -d / 2 + 0.01);
+    dr.position.set(ux, 0.042 + (2 - i + 0.5) * dh, -d / 2 + 0.01);
     dr.rotation.y = Math.PI; // the drawers face the person sitting at the desk (-z, where the chairs are)
     dr.userData.keep = true; // moves: level merges leave it out
     out.add(dr);
@@ -367,14 +373,21 @@ function drawer(w, h, depth, mat, handleMat) {
   const g = new THREE.Group();
   add(g, bb(w, h, 0.02), mat, 0, 0, -0.01);
   add(g, bb(w * 0.32, 0.018, 0.025), handleMat, 0, h * 0.18, 0.012);
+  // 1.43.0 (未然調書 2026-11-29 #6): a label holder over the pull, a card in it (office drawers carry one; a bare front read as a box)
+  const paper = M(0xd8d2c0, { roughness: 1 });
+  if (h > 0.12) {
+    add(g, bb(w * 0.26, 0.05, 0.006, 0.0015), handleMat, 0, h * 0.18 + 0.05, 0.003);
+    add(g, bb(w * 0.22, 0.034, 0.004, 0), paper, 0, h * 0.18 + 0.05, 0.006); // (the card is the same paper as the sheets inside: no extra draw call)
+  }
   const tray = M(0x55585a, { roughness: 0.8 });
   const th = h * 0.8;
-  add(g, bb(w - 0.02, 0.01, depth), tray, 0, -h / 2 + 0.02, -depth / 2 - 0.02);
-  add(g, bb(0.01, th, depth), tray, -w / 2 + 0.015, -h / 2 + 0.02 + th / 2, -depth / 2 - 0.02);
-  add(g, bb(0.01, th, depth), tray, w / 2 - 0.015, -h / 2 + 0.02 + th / 2, -depth / 2 - 0.02);
-  add(g, bb(w - 0.02, th, 0.01), tray, 0, -h / 2 + 0.02 + th / 2, -depth - 0.02);
+  const tb = -h / 2 + 0.01; // 1.43.3 (P71): the tray's floor just over the front's lower edge, on what the drawer stands on
+  add(g, bb(w - 0.02, 0.01, depth), tray, 0, tb, -depth / 2 - 0.02);
+  add(g, bb(0.01, th, depth), tray, -w / 2 + 0.015, tb + th / 2, -depth / 2 - 0.02);
+  add(g, bb(0.01, th, depth), tray, w / 2 - 0.015, tb + th / 2, -depth / 2 - 0.02);
+  add(g, bb(w - 0.02, th, 0.01), tray, 0, tb + th / 2, -depth - 0.02);
   // a few sheets / a folder inside so an open drawer is not empty
-  add(g, bb(w * 0.7, 0.02, depth * 0.6), M(0xd8d2c0, { roughness: 1 }), 0, -h / 2 + 0.04, -depth * 0.5);
+  add(g, bb(w * 0.7, 0.02, depth * 0.6), paper, 0, tb + 0.015, -depth * 0.5);
   return mergeProps(g); // one or two draw calls per drawer instead of seven
 }
 
@@ -391,6 +404,13 @@ export function table(T, w = 1.2, d = 0.8, h = 0.72, color = 0x7a756a) {
     [1, 1],
   ])
     add(g, new THREE.CylinderGeometry(0.02, 0.02, h - 0.04, 8), leg, x * (w / 2 - 0.06), (h - 0.04) / 2, z * (d / 2 - 0.06));
+  // 1.43.0 (#6): the apron (a steel frame under the top that the legs hang from) and rubber feet
+  for (const s of [-1, 1]) {
+    add(g, bb(w - 0.14, 0.06, 0.015, 0.003), leg, 0, h - 0.07, s * (d / 2 - 0.06));
+    add(g, bb(0.015, 0.06, d - 0.14, 0.003), leg, s * (w / 2 - 0.06), h - 0.07, 0);
+  }
+  const foot = M(0x151515, { roughness: 0.9 });
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) add(g, new THREE.CylinderGeometry(0.024, 0.026, 0.012, 10), foot, x * (w / 2 - 0.06), 0.006, z * (d / 2 - 0.06));
   return finish(g, null, 'table');
 }
 
@@ -459,6 +479,12 @@ export function officeChair() {
   back.rotation.x = tilt;
   strut(g, [0, 0.375, -0.12], [0, 0.375, -0.25], 0.02, plastic);
   strut(g, [0, 0.365, -0.25], [0, 0.59, -0.25 + 0.03], 0.02, plastic);
+  // 1.43.0 (#6): armrests: a bent support from under the seat and a padded rest
+  for (const s of [-1, 1]) {
+    strut(g, [s * 0.2, 0.38, -0.1], [s * 0.255, 0.4, -0.1], 0.012, plastic, 4);
+    strut(g, [s * 0.255, 0.4, -0.1], [s * 0.255, 0.6, -0.09], 0.014, plastic, 4);
+    add(g, bb(0.06, 0.028, 0.22, 0), plastic, s * 0.255, 0.615, -0.08);
+  }
   // gas lift column from the hub to the seat pan
   strut(g, [0, 0.09, 0], [0, 0.36, 0], 0.026, metal, 12);
   add(g, new THREE.CylinderGeometry(0.05, 0.06, 0.05, 12), plastic, 0, 0.1, 0);
@@ -608,12 +634,41 @@ export function tank(r = 1.25, h = 2.5) {
 export function monitor(screenTex) {
   const g = new THREE.Group();
   const shell = M(0x1c1c1e, { roughness: 0.4 });
-  add(g, bb(0.52, 0.34, 0.04), shell, 0, 0.3, 0);
-  add(g, bb(0.06, 0.12, 0.05), shell, 0, 0.08, -0.02);
-  add(g, bb(0.22, 0.015, 0.16), shell, 0, 0.008, -0.02);
+  // 1.43.0 (#6): a rounded shell with a slimmer back, a chin with the power lamp, a neck into an oval foot, keycaps and a mouse
+  add(g, bb(0.52, 0.34, 0.04, 0.008, 2), shell, 0, 0.3, 0);
+  add(g, bb(0.4, 0.24, 0.03, 0.02, 2), shell, 0, 0.3, -0.03); // the back bulge
+  add(g, bb(0.04, 0.008, 0.004, 0.002), M(0x30c060, { emissive: 0x30c060, emissiveIntensity: 0.8 }), 0.22, 0.142, 0.021);
+  add(g, bb(0.05, 0.2, 0.03, 0.01, 2), shell, 0, 0.13, -0.045);
+  const foot = add(g, new THREE.CylinderGeometry(0.1, 0.11, 0.014, 20), shell, 0, 0.007, -0.03);
+  foot.scale.z = 0.7;
   const screen = add(g, new THREE.PlaneGeometry(0.48, 0.3), new THREE.MeshBasicMaterial({ map: screenTex }), 0, 0.3, 0.021);
-  add(g, bb(0.44, 0.02, 0.14), M(0x2a2a2c), 0, 0.01, 0.24);
+  add(g, bb(0.44, 0.02, 0.14, 0.006, 2), M(0x2a2a2c), 0, 0.01, 0.24);
+  add(g, new THREE.PlaneGeometry(0.42, 0.12), new THREE.MeshStandardMaterial({ map: keysTex(), roughness: 0.6 }), 0, 0.0205, 0.24, -Math.PI / 2);
+  const mouse = add(g, new THREE.SphereGeometry(0.03, 12, 8), M(0x2a2a2c, { roughness: 0.4 }), 0.3, 0.008, 0.25);
+  mouse.scale.set(0.75, 0.45, 1.15);
   return { group: g, screen };
+}
+
+// keycap rows for the keyboard (one shared texture)
+let KEYS = null;
+function keysTex() {
+  return (KEYS ||= canvasTex(256, 72, (c, w, h) => {
+    c.fillStyle = '#1e1e20';
+    c.fillRect(0, 0, w, h);
+    const kw = (w - 8) / 15;
+    // widths in keys per row (the last row has the space bar)
+    const rows = [Array(15).fill(1), [1.5, ...Array(13).fill(1), 0.5], [1.8, ...Array(12).fill(1), 1.2], [2.3, ...Array(11).fill(1), 1.7], [1.5, 1, 1.5, 7, 1.5, 1, 1.5]];
+    rows.forEach((row, r) => {
+      let x = 4;
+      for (const span of row) {
+        c.fillStyle = '#3a3a3e';
+        c.fillRect(x + 1, 3 + r * 13.5, kw * span - 2, 11);
+        c.fillStyle = '#4a4a50';
+        c.fillRect(x + 2, 4 + r * 13.5, kw * span - 4, 3);
+        x += kw * span;
+      }
+    });
+  }));
 }
 
 // Desktop laser printer with a paper tray.
@@ -621,10 +676,17 @@ export function printer() {
   const g = new THREE.Group();
   const shell = M(0xd8d6ce, { roughness: 0.5 });
   const dark = M(0x2a2a2a, { roughness: 0.6 });
-  add(g, bb(0.42, 0.26, 0.4), shell, 0, 0.13, 0);
+  add(g, bb(0.42, 0.26, 0.4, 0.015, 2), shell, 0, 0.13, 0);
   add(g, bb(0.3, 0.02, 0.2), dark, 0, 0.265, -0.02);
   add(g, bb(0.28, 0.006, 0.16), M(0xf2f0e8), 0, 0.28, 0.02); // printed sheets on the output tray
   add(g, bb(0.06, 0.03, 0.01), M(0x30c060), 0.15, 0.2, 0.201);
+  // 1.43.0 (#6): the front paper cassette with its grip, a control panel (a small lit display and three keys), the seam of the top cover
+  add(g, bb(0.38, 0.07, 0.012, 0.004), M(0xc8c6be, { roughness: 0.5 }), 0, 0.05, 0.2);
+  add(g, bb(0.12, 0.012, 0.01, 0.003), dark, 0, 0.075, 0.207);
+  add(g, bb(0.14, 0.05, 0.012, 0.004), dark, -0.11, 0.2, 0.2);
+  add(g, bb(0.07, 0.028, 0.004, 0.001), M(0x9fd0a8, { emissive: 0x6fb080, emissiveIntensity: 0.5 }), -0.125, 0.2, 0.207);
+  for (let i = 0; i < 3; i++) add(g, new THREE.CylinderGeometry(0.007, 0.007, 0.006, 10), M(0x9a9890), -0.07, 0.2 + (i - 1) * 0.014, 0.207, Math.PI / 2);
+  add(g, bb(0.42, 0.004, 0.004, 0), dark, 0, 0.235, 0.2);
   return g;
 }
 
@@ -739,10 +801,12 @@ export function extinguisher() {
 }
 
 // Reception counter for the lobby.
-export function counter(T, w = 3) {
+// h: the body height (1.41.2: the default top at 1.09 m is over the P48 counter rule 0.82-1.05; pass 0.95 for a shop counter at 0.99 m -
+// the default stays for the games already built on it)
+export function counter(T, w = 3, h = 1.05) {
   const g = new THREE.Group();
-  add(g, bb(w, 1.05, 0.6), TM(T, 'wood', 'wood', 0x8e8a7c, { roughness: 0.7 }), 0, 0.525, 0);
-  add(g, bb(w + 0.1, 0.04, 0.75), M(0xcac6b6, { roughness: 0.4 }), 0, 1.07, 0.05);
+  add(g, bb(w, h, 0.6), TM(T, 'wood', 'wood', 0x8e8a7c, { roughness: 0.7 }), 0, h / 2, 0);
+  add(g, bb(w + 0.1, 0.04, 0.75), M(0xcac6b6, { roughness: 0.4 }), 0, h + 0.02, 0.05);
   return finish(g, null, 'counter');
 }
 

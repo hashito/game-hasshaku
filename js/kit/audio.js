@@ -1,4 +1,4 @@
-/* game-kit 1d506003: js/audio.js — edit in game-kit and run tools/kit-sync.js */
+/* game-kit 4e22c015: js/audio.js — edit in game-kit and run tools/kit-sync.js */
 import { muffle as muffleOf } from './audio-at.js';
 import { stepParts, noiseParts } from './step-sound.js';
 // Procedural sound (Web Audio API). The engine (noise bursts, tones, positional output, generated
@@ -32,6 +32,15 @@ export function preopenContext() {
       if (!taken) { taken = true; try { pre.close && pre.close(); } catch (e) { /* already closed */ } }
     },
   };
+}
+
+/** 1.46.2: the browser starts its audio service and asks the output device at the first AudioContext: 0.3-10 s of a stopped page on a cold
+ *  start (27 runs, Windows); after the device list has come, 0.04-0.6 s.  Asking for the device list does that in the background (no permission is asked, the answer is not used): call it when the page
+ *  opens, await the returned function (at most ms) before the first context. */
+export function warmAudioOut() {
+  let done = Promise.resolve(false);
+  try { if (typeof navigator !== 'undefined' && navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) done = navigator.mediaDevices.enumerateDevices().then(() => true, () => false); } catch (e) { /* not allowed here */ }
+  return (ms = 20000) => Promise.race([done, new Promise((r) => setTimeout(() => r(false), ms))]);
 }
 
 export class Audio {

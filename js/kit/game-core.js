@@ -1,4 +1,4 @@
-/* game-kit f89b1fcd: js/game-core.js — edit in game-kit and run tools/kit-sync.js */
+/* game-kit 4e22c015: js/game-core.js — edit in game-kit and run tools/kit-sync.js */
 // The standard bootstrap of a 3D first-person game (docs/standard-3d.md). Wires the standard modules from DATA (game.json + data/*.json):
 //   runtime base  render-presets (renderer, lights, fog, post, quality tiers; the preset may be a name or { base, ...overrides }),
 //                 frame-guard (?perf overlay, dynamic resolution, job queue), controller (walk / look / touch),
@@ -37,7 +37,7 @@ import { ProgressUI } from './progress-ui.js';
 import { createInventory, viewItemHtml } from './inventory-ui.js';
 import { createReleaseNotes } from './release-notes.js';
 import { Store } from './store.js';
-import { Audio, preopenContext } from './audio.js';
+import { Audio, preopenContext, warmAudioOut } from './audio.js';
 import * as MG from './task-minigames.js';
 import { buildWorld, pickInteractable, pickInteractableAt, selectablesOf } from './world-from-plan.js';
 import { lockedLabel, exposeGf } from './interact-select.js';
@@ -71,13 +71,14 @@ import { createExtensions } from './ext.js';
 import { installGuidance, stepRoom } from './guidance.js';
 import { buildProgressionDef, taskAtStation, pickEnding } from './game-data.js';
 import { showEndingScene, foundEndings } from './ending-scene.js';
+import { showKamishibai } from './kamishibai.js';
 import { mountShareBar } from './share-bar.js';
 import { pasteOn } from './wall-paste.js';
 import { installTimedShot } from './timed-shot.js';
 import { VoiceQueue } from './voice-queue.js';
 import { installNpcAudit } from './npc-audit.js';
 
-export const CORE_VERSION = '1.32.2';
+export const CORE_VERSION = '1.46.6';
 // the mini game library's types (js/mg-library.js LIBRARY; test/story-hooks.test.mjs keeps the two equal): game.json "minigames" naming one of these loads the library
 export const MG_LIB_TYPES = ['pour', 'turn-dials', 'match-mark', 'timing', 'code-drums', 'tune-radio', 'trace-path', 'slide-tiles', 'search-dark', 'rotate-pipes', 'sort-items', 'memory-pairs', 'lock-pick', 'photo-focus', 'rhythm-taps', 'connect-dots', 'balance-scale', 'echo-bells', 'switch-panel', 'rotate-pieces', 'count-shadows', 'spot-difference', 'maze-path', 'cipher-wheel', 'steady-hand', 'pump-gauge', 'order-steps', 'compass-bearing', 'mirror-beam', 'kana-word', 'jug-measure', 'hold-breath', 'layer-board', 'darkroom-develop', 'tape-splice', 'switchboard', 'steam-letter', 'puzzle-box', 'rubbing', 'knot-untangle', 'torn-paper', 'safe-listen', 'footprint-track'];
 const $ = (id) => document.getElementById(id);
@@ -187,6 +188,7 @@ export function createGame(cfg) {
     const extra = {};
     for (const p of ext.reg.persist.list()) { const v = p.serialize(ctx); if (v === null) return null; extra[p.id] = v; }   // null = do not save now
     if (Object.keys(extra).length) s.ext = extra;
+    s.gone = [...gone.keys()];   // 1.35.0: the pickups taken so far (a save gone back to puts the later ones back)
     return s;
   };
   ctx.snapshot = () => snapshot();
@@ -243,6 +245,10 @@ export function createGame(cfg) {
   renderer.setSize(innerWidth, innerHeight, false);
   if (manifest.style === 'pixel' && cfg.mods && cfg.mods.pixel) ctx.pixelStyle = cfg.mods.pixel.createPixelStyle({ THREE, renderer, scene, canvas, options: manifest.pixel || {} });
   const fg = ctx.frameGuard = new FrameGuard({ renderer, overlay: FrameGuard.query(), dynres: pixelLowres ? undefined : { targetMs: 1000 / 40, min: ctx.isTouch ? 0.6 : 0.8, max: Math.min(devicePixelRatio || 1, look.tier === 'high' ? 2 : 1.5) } });   // ?perf shows hitches
+  const audioOut = warmAudioOut();
+  renderer.kitTHREE = THREE;   // 1.46.3: for prewarm's clipping planes
+  renderer.kitDraw = () => look.render();   // 1.46.2: prewarm asks the game's own frame which target the scene is drawn into (frame-guard tapDraw)
+  fg.holdDyn = true;   // 1.46.1: the resolution stays put until the boot is done (frame-guard holdDyn)
   ctx.jobs = new JobQueue({ budgetMs: 3, guard: fg });
 
   // progression: the tasks ARE the goals
@@ -250,6 +256,7 @@ export function createGame(cfg) {
   const prog = ctx.prog = new Progression(def);
   prog.on('levelup', (e) => { if (!ctx.skipping) bus.emit('stage:up', { level: e.level.id, unlocks: e.unlocks }); });   // ctx.skipping: a test scene walks there quietly
   const world = ctx.world = wdef ? wdef.build(ctx) : buildWorld(plan, { ...(plan.dims || {}), isUnlocked: (k) => prog.isUnlocked(k) });   // 1.28.0: plan.dims (doorH, wallH ...: the body-sized world of 夜勤明けの街 #3)
+  if (wdef && world && world.provided == null) world.provided = true;   // 1.39.4: the game's own world (check-playtest P54 measures its doors through doors[].blocks)
   world.onBarrierOpen = () => { if (state.started && !ctx.skipping) safe(() => ctx.audio.noiseBurst({ dur: 0.7, freq: 300, q: 0.8, gain: 0.22, type: 'lowpass', wet: 0.3 })); };
   if (world.group && !world.group.parent) scene.add(world.group);
   world.floorY = world.floorY || (() => 0);
@@ -262,6 +269,13 @@ export function createGame(cfg) {
   // doors the story locks (standard 1.10.15, deguchi K1): ctx.lockDoor(id, fn, hint) adds a lock (fn() true = shut) and the [E] answer while
   // it holds (a text or a function); plan.doors[i].needs = { flags, items, tasks } (every one must hold), hints = { <missing id>: text }
   ctx.lockDoor = (id, fn, hint) => {
+    // 1.37.10 (夜勤明けの街: the cellar's ladder and the lift shaft were never locked - a ladder / flight / lift is not in world.doors):
+    // a plan "door" of kind stairs / lift locks both its ends the same way
+    const ends = ['a', 'b'].map((k) => world.stairs && world.stairs.get(`${id}:${k}`)).filter(Boolean);
+    if (ends.length && !(world.doors && world.doors.get(id))) {
+      for (const m of ends) { const I = m.userData.interact, base = I.locked || (() => false), h0 = I.hint; I.locked = () => base() || !!fn(); Object.defineProperty(I, 'hint', { configurable: true, enumerable: true, get: () => (fn() && hint != null ? (typeof hint === 'function' ? hint() : hint) : h0) }); }
+      return true;
+    }
     const d = world.doors && world.doors.get(id); if (!d || !d.def) return false;
     const base = d.locked || (() => false); d.locked = () => base() || !!fn();
     if (hint != null) {
@@ -309,8 +323,21 @@ export function createGame(cfg) {
     const model = mesh.userData.model;
     if (!mesh.userData.stood) { mesh.userData.stood = true; mesh.geometry.rotateX(Math.PI / 2); if (model) { model.position.set(0, 0, 0); model.rotation.set(Math.PI / 2, 0, 0); for (const c of model.children) c.rotation.y = 0; } }   // 1.18.2: the sheet's own lying yaw (paperSheet ry 0.25, on the model's child group) would tilt it on the wall
     const y = fy + x.y + 0.15, r = pasteOn(ctx, mesh, { from: { x: x.x - w.dx * 0.5, y, z: x.z - w.dz * 0.5 }, dir: { x: w.dx, z: w.dz }, gap: 0.006, avoid: !mesh.userData.pasted, roll: ((hue(x.id) % 7) - 3) * 0.012 });
-    if (r.ok) mesh.userData.pasted = { normal: { x: r.normal.x, y: r.normal.y, z: r.normal.z } };
+    if (r.ok) mesh.userData.pasted = { normal: { x: r.normal.x, y: r.normal.y, z: r.normal.z }, at: { x: r.point.x, y: r.point.y, z: r.point.z } };
+    if (r.ok) flushBack(mesh, r);
   };
+  // 1.39.2 (水無瀬病院 第 5 回 #1 「記録版が壁から離れて見えます」): what is drawn (the model inside the pick box - a dot board is thicker or
+  // thinner than the paper the box was made for) has its back 6 mm off the plaster, not the pick box
+  const flushBack = (mesh, r) => {
+    if (!r.point || !mesh.children.length) return;
+    mesh.updateMatrixWorld(true);
+    const bb = new THREE.Box3(); for (const c of mesh.children) bb.union(new THREE.Box3().setFromObject(c));
+    if (bb.isEmpty()) return;
+    const n = r.normal, plane = r.point.x * n.x + r.point.y * n.y + r.point.z * n.z;
+    let back = Infinity; for (const x of [bb.min.x, bb.max.x]) for (const y of [bb.min.y, bb.max.y]) for (const z of [bb.min.z, bb.max.z]) back = Math.min(back, x * n.x + y * n.y + z * n.z);
+    const d = plane - back;   // 1.39.13: r.point is already the paste gap (6 mm) off the wall; adding 6 mm more left every pasted board 1.2 cm off (水無瀬病院 掲示・案内図) if (Math.abs(d) > 0.003 && Math.abs(d) < 0.4) { mesh.position.x += n.x * d; mesh.position.y += n.y * d; mesh.position.z += n.z * d; mesh.userData.flushed = +d.toFixed(3); }
+  };
+  ctx.flushPasted = () => { for (const mesh of pickups.values()) { const P = mesh.userData.pasted; if (!P || !P.at) continue; flushBack(mesh, { point: P.at, normal: P.normal }); } };
   ctx.seatPickups = () => {
     const used = new Map();   // top -> things on it
     for (const mesh of pickups.values()) {
@@ -334,8 +361,35 @@ export function createGame(cfg) {
   let audioHandoff = null;   // standard 1.16.4: the context opened behind the title for a game's own sound class (js/audio.js preopenContext)
   const unlockAudio = () => { safe(() => { ctx.audio.init(); ctx.audio.resume(); }); if (audioHandoff) { audioHandoff.release(); audioHandoff = null; } };
   addEventListener('pointerdown', unlockAudio, { once: true }); addEventListener('keydown', unlockAudio, { once: true });
-  const sound = (name, ...a) => safe(() => ctx.audio[name] && ctx.audio[name](...a));
+  // 1.37.0 (水無瀬病院 2026-11-22 #6 「音が聞こえたの前にしっかり音を出してください」): every sound and every thought line goes into ctx.cueLog
+  // ([kind, name / text, ms]); tools/cue-order.mjs checks that a line about a sound (音・鳴った・聞こえた・はねた ...) comes after a sound, not with
+  // or before it. ctx.cueThenSay(play, text, { lead }) plays the sound first and says the line `lead` seconds later.
+  const cueLog = ctx.cueLog = [];
+  const cue = (k, n) => { cueLog.push([k, String(n).slice(0, 60), Math.round(performance.now())]); if (cueLog.length > 400) cueLog.splice(0, 100); };
+  const sound = (name, ...a) => { cue('sound', name); return safe(() => ctx.audio[name] && ctx.audio[name](...a)); };
   ctx.sound = sound;
+  for (const k of ['noise', 'tone', 'noiseBurst', 'hum']) if (typeof audio[k] === 'function') { const f = audio[k].bind(audio); audio[k] = (...a) => { cue('sound', `${k}:${typeof a[0] === 'string' ? a[0] : ''}`); return f(...a); }; }
+  ctx.cueThenSay = (play, text, o = {}) => { safe(play); setTimeout(() => ctx.monologue(text, o.sec ?? Math.min(9, 2.4 + String(text).length * 0.09), o), Math.round((o.lead ?? 0.9) * 1000)); };
+  // 1.38.0 (水無瀬病院 2026-11-23 #4 「後ろで音がしたが振り向いても～というのは実際に自分が振り向いた場合に表示だけされたほうが良い。また、音が
+  // 実際にするように」): ctx.cueBehind(play, text, { dist 3.5, y, within 8, cone 50, lead 0.35, place }) plays a sound at a point `dist` m
+  // behind the player (play(pos); place(pos) may move it, e.g. onto the route) and says the line only once the player has turned to look
+  // at it (the view within `cone` degrees of it) inside `within` s; never turned, nothing is said (o.otherwise: a line for that case).
+  // ctx.cueLog gets 'behind' and 'turned'; tools/cue-order.mjs: a line about turning round (振り向/振り返) needs a 'turned' just before.
+  ctx.cueBehind = (play, text, o = {}) => {
+    const cam = ctx.camera, f = cam.getWorldDirection(new THREE.Vector3()); f.y = 0; if (f.lengthSq() < 1e-6) f.set(0, 0, -1); f.normalize();
+    let pos = { x: cam.position.x - f.x * (o.dist ?? 3.5), y: o.y ?? cam.position.y - 1.2, z: cam.position.z - f.z * (o.dist ?? 3.5) };
+    if (o.place) pos = o.place(pos) || pos;
+    cue('behind', text); safe(() => play(pos));
+    const t0 = performance.now(), cone = Math.cos(((o.cone ?? 50) * Math.PI) / 180), lead = (o.lead ?? 0.35) * 1000, within = (o.within ?? 8) * 1000;
+    const iv = setInterval(() => {
+      const dt = performance.now() - t0; if (dt < lead) return;
+      if (dt > within) { clearInterval(iv); if (o.otherwise) ctx.monologue(o.otherwise, o.sec ?? 3.5, o); return; }
+      const d = cam.getWorldDirection(new THREE.Vector3()), v = new THREE.Vector3(pos.x - cam.position.x, 0, pos.z - cam.position.z); d.y = 0;
+      if (d.lengthSq() < 1e-6 || v.lengthSq() < 1e-6) return;
+      if (d.normalize().dot(v.normalize()) >= cone) { clearInterval(iv); cue('turned', text); ctx.monologue(text, o.sec ?? Math.min(9, 2.4 + String(text).length * 0.09), o); }
+    }, 100);
+    return { pos, cancel: () => clearInterval(iv) };
+  };
   // standard 1.9: the 'it saw you' effects (js/spot-fx.js): game.json "spotFx" for every monster, monsters.json "spotFx" per monster
   { const sfx = createSpotFx(ctx, manifest.spotFx || null); ctx.spotFx = (spec, o) => sfx.play(spec, o); }
   // the look of each stage from data: stages.json levels[].look + "show" rules, game.json "music" / "stationsWhenDone" (js/stage-look.js; more per stage: ext.on('stage:look'))
@@ -357,18 +411,20 @@ export function createGame(cfg) {
   if (typeof window !== 'undefined') window.__gfVoices = voices;
   if (cfg.mods && cfg.mods.voice) { let vfx = null; const raw = (src, preset, opt = {}) => { unlockAudio(); if (!vfx && audio.ctx) vfx = cfg.mods.voice.createVoiceFx(audio.ctx, { out: audio.master }); return vfx ? vfx.play(src, preset, opt) : null; };
     ctx.playVoice = (src, preset, opt = {}) => voices.request(() => raw(src, preset, opt), { prio: opt.prio, wait: opt.wait, cut: opt.cut, id: String(src).slice(-40) }); }
-  // a spoken line (talk window, timed lines): ctx.voiceLine(src, preset | null, { volume, prio }) -> { stop() }. A preset goes through playVoice (S15);
+  // a spoken line (talk window, timed lines): ctx.voiceLine(src, preset | null, { volume, prio }) -> { stop(), started: Promise<sec | null> }. A preset goes through playVoice (S15);
   // null = a voice in the same room, played clean on the master bus. Fails silently (the subtitle carries the words).
   const rawLine = (src, opt) => {
     const ac = audio.ctx; if (!ac) return null;
-    let node = null, stopped = false, fin; const done = new Promise((r) => (fin = r));
+    // 1.43.0 (未然調書 2026-11-29 #2 「台詞の文字表示を音声に合わせる」): started resolves with the line's length in seconds the moment the sound
+    // really starts (after the fetch and the decode), or null when it never does, so a talk window can show its text along the voice
+    let node = null, stopped = false, fin, sres; const done = new Promise((r) => (fin = r)); const started = new Promise((r) => (sres = r));
     fetch(src).then((r) => r.arrayBuffer()).then((b) => ac.decodeAudioData(b)).then((buf) => {
-      if (stopped) return;
+      if (stopped) return sres(null);
       node = ac.createBufferSource(); node.buffer = buf;
       const gain = ac.createGain(); gain.gain.value = opt.volume ?? 1;
-      node.connect(gain).connect(audio.master || ac.destination); node.onended = () => fin(); node.start();
-    }).catch(() => fin());
-    return { done, stop() { stopped = true; try { node && node.stop(); } catch (e) {} fin(); } };
+      node.connect(gain).connect(audio.master || ac.destination); node.onended = () => fin(); node.start(); sres(buf.duration);
+    }).catch(() => { sres(null); fin(); });
+    return { done, started, stop() { stopped = true; sres(null); try { node && node.stop(); } catch (e) {} fin(); } };
   };
   ctx.voiceLine = (src, preset = null, opt = {}) => {
     unlockAudio();
@@ -493,8 +549,11 @@ export function createGame(cfg) {
   ctx.levelIndex = (stage) => prog.levels.findIndex((l) => l.id === stage);
   ctx.canStart = (task) => {
     if (state.tasks.includes(task.id)) return 'この作業は、もう終わっています。';
-    if (ctx.levelIndex(task.stage) > prog.index) return 'まだ、この作業には進めません。先に、いまの目標を進めましょう。';
+    if (ctx.levelIndex(task.stage) > prog.index) { const ny = task.notYet; const own = typeof ny === 'string' ? ny : ny && ny['*']; return own || 'まだ、この作業には進めません。先に、いまの目標を進めましょう。'; }   // 1.39.6: the thing's own reason (notYet) here too
     const pending = (task.needs || []).filter((n) => !state.tasks.includes(n));
+    // 1.39.6 (夜勤明けの街 D-15 「先に済ませることがある：〜」 reads like a to-do list, not like the thing): task "notYet" - the reason the
+    // thing itself gives (a string, or { <need id>: line } with "*" for the rest); the generic line stays for a task without one
+    if (pending.length) { const ny = task.notYet; const own = typeof ny === 'string' ? ny : ny && typeof ny === 'object' ? (pending.map((n) => ny[n]).find(Boolean) || ny['*']) : null; if (own) return own; }
     if (pending.length) return `先に済ませることがある：${pending.map((n) => (taskById.get(n) || {}).title || n).join('、')}`;
     const reg = ext.reg.task.get(task.id);
     if (task.timer && !(reg && reg.canStart)) return `時間が来るまで待つ（あと ${Math.ceil(Math.max(0, task.timer.seconds - ((state.timers || {})[task.id] || 0)))} 秒）`;   // a timed task finishes by itself (standard 1.7)
@@ -511,19 +570,31 @@ export function createGame(cfg) {
     if (!o.noSave) ctx.save();
     checkEndings();
   };
+  const runningTasks = new Set(); ctx.runningTasks = runningTasks;
+  ctx.taskGates = [];
   ctx.startTask = async (id) => {
     const task = taskById.get(id), ok = ctx.canStart(task);
     if (ok !== true) return ui.say(esc(ok), 5, { urgent: true });
-    bus.emit('task:start', { id });
+    // 1.40.3 (夜勤明けの街 2026-11-28 #4 「外に出たり大きな事柄の前にはセーブしたほうが良い旨を表示」): ctx.taskGates - async (task) => true to go on,
+    // false to stop before anything starts (the game asks the player something first: "write the log before you go out?")
+    if (runningTasks.has(id)) return;
+    for (const gate of ctx.taskGates) { let go = true; try { go = await gate(task); } catch (e) { console.error(e); } if (!go) { bus.emit('task:abort', { id }); return; } }
     const reg = ext.reg.task.get(id) || {};
+    // 1.39.2 (札の家 2.5.2, D-10: 「[E] で表の戸を開ける」 stayed on the step card until the words after the door were over): once a task's
+    // run has begun, its step card closes (the last step was the [E] just pressed); it comes back only if the run gives up.
+    // registerTask(id, { keepGuide: true }) keeps the card for a run that still waits on the player in the world.
+    if (!reg.keepGuide) runningTasks.add(id);
+    bus.emit('task:start', { id });
     const mgDef = reg.minigame || task.minigame;
     let done = true;
+    try {
     if (reg.run) done = await reg.run(ctx, task);
     else if (mgDef) done = await runMinigame(task, mgDef);
     else done = await new Promise((res) => { // no mini game: a plain confirm window
       let yes = false;
       wm.open('task', { title: task.title, size: 's', onClose: () => res(yes), render: (el) => { el.innerHTML = `<p>${esc(task.meaning)}</p><p><button class="btn primary" data-yes>作業する</button> <button class="btn" data-no>やめる</button></p>`; el.querySelector('[data-yes]').onclick = () => { yes = true; wm.close(); }; el.querySelector('[data-no]').onclick = () => wm.close(); } });
     });
+    } finally { runningTasks.delete(id); }
     if (done) ctx.completeTask(id); else bus.emit('task:abort', { id });
     if (!state.ended && !ui.open && !wm.isOpen && state.started && !blocked()) fp.lock();
   };
@@ -539,7 +610,12 @@ export function createGame(cfg) {
     Store.write(`${manifest.id}.endings.v1`, [...new Set([...(Store.read(`${manifest.id}.endings.v1`) || []), e.id])]);
     if (screen) screen.open(ctx, e);   // the game's own presentation (sequence, result card, share buttons)
     // standard 1.8.2 (F10): with no screen of its own a game still ends on the scene - the picture, the lines, the endings found so far
-    else showEndingScene(ctx, { photo: e.photo, kicker: e.kicker, title: e.title, text: e.text, endings: { all: endings, current: e.id }, buttons: [{ label: '最初から', primary: true, fn: () => location.reload() }] });
+    else {
+      const card = () => showEndingScene(ctx, { photo: e.photo, scenes: e.scenes, kicker: e.kicker, title: e.title, text: e.pages ? '' : e.text, roll: e.pages ? [] : e.roll, endings: { all: endings, current: e.id }, buttons: [{ label: '最初から', primary: true, fn: () => location.reload() }] });
+      // 1.39.0 (札の家 2026-11-23 #7): endings.json "pages" - the ending told as a kamishibai first (js/kamishibai.js: one picture card and its
+      // words at a time, read aloud, turned by the player), then the ending card (title, endings found, buttons) without the lines told already
+      if (Array.isArray(e.pages) && e.pages.length) showKamishibai(ctx, { pages: e.pages, label: manifest.title }).then(card); else card();
+    }   // 1.36.0: endings.json "roll": [{ photo, title, text }] - the end roll after the ending's own lines (札の家 2026-11-22 #12)
     bus.emit('ending:reach', { id: e.id });
   }
   ctx.checkEndings = checkEndings;
@@ -548,7 +624,7 @@ export function createGame(cfg) {
 
   // ---- interaction ----
   const builtin = {
-    door: { prompt: (o) => { const d = world.doors.get(o.id); return d.isOpen ? (d.def.closable ? '[E] 扉を閉める' : '') : d.locked() ? `[E] ${lockedLabel('扉', '鍵がかかっている')}` : '[E] 扉を開ける'; },   // [E] on a locked door says why (its hint)
+    door: { prompt: (o) => { const d = world.doors.get(o.id); return d.isOpen ? (d.def.closable ? '[E] 扉を閉める' : '') : d.locked() ? `[E] ${lockedLabel(d.def.label || '扉', d.def.lockedWhy || '鍵がかかっている')}` : `[E] ${d.def.label || '扉'}を開ける`; },   // 1.37.10: plan door "label" / "lockedWhy" (夜勤明けの街: a shutter said 扉（鍵がかかっている）)   // [E] on a locked door says why (its hint)
       run: (o) => { const d = world.doors.get(o.id);
         if (d.isOpen && d.def.closable) {   // standard 1.10.4: a closable door shuts again (never on the player standing in the doorway)
           const b = new THREE.Box3().setFromObject(d.mesh).expandByScalar(0.3), p = camera.position;
@@ -563,12 +639,18 @@ export function createGame(cfg) {
     item: { prompt: (o) => `[E] 拾う：${items.find((i) => i.id === o.id).name}`,
       run: (o) => { const it = items.find((i) => i.id === o.id); remove('item', o.id); state.inv.push(o.id); sound('pickup'); if (!(it.photo || it.read)) ctx.lastPickup = { it, at: Date.now() };   /* 1.20.3: an item shown in the reading panel is not shown again as the first page of a talk */ if (it.photo || it.read) readItem(it, '入手'); else ui.toast(`入手：${esc(it.name)}`); if (it.feeling) ctx.afterReading(() => ui.say(esc(it.feeling)));   /* 1.20.3 items.json "read": a letter shows what it says the moment it is picked up (札の家 「各手紙も拾ったタイミングで内容を表示」); re-read in the item list / 手帳 */   /* an item with a photo shows its picture card (the feeling stays in the thought band) */ bus.emit('item:pickup', { id: o.id }); ctx.save(); checkEndings(); } },
     doc: { prompt: (o) => `[E] 読む：${docs.find((d) => d.id === o.id).title}`,
-      run: (o) => { const d = docs.find((x) => x.id === o.id); const first = !state.docsRead.includes(o.id); if (first) state.docsRead.push(o.id); renewed.delete(`doc:${o.id}`); ctx.refreshEmphasis && ctx.refreshEmphasis(); sound('paper'); wm.open('doc', { title: d.title, size: (manifest.docStyle === 'paper' || d.paper) ? 'm' : 's', render: (el) => renderDocWindow(el, d, { paper: manifest.docStyle === 'paper' || !!d.paper, onDone: () => wm.close() }) });   /* 1.21.1: js/paper-doc.js renderDocWindow: the text in its own scroller, 読んだ below it (never over it), the picture left of the text on a low landscape screen, the picture shrunk before the text (js/panel-fit.js) */   /* 1.20.3: 読んだ at the end of the text closes it (then the comment) */   /* 1.17.0: game.json docStyle "paper" / docs.json "paper": the document as a sheet (js/paper-doc.js) */ if (first && d.feeling) ctx.monologue(d.feeling, Math.min(9, 2.4 + String(d.feeling).length * 0.09));   /* 1.20.3: the document alone in its window; the protagonist's comment comes after it is closed (ctx.monologue waits, see ctx.afterReading) and stays in 手帳 */ bus.emit('doc:read', { id: o.id }); ctx.save(); } },
+      run: (o) => { const d = docs.find((x) => x.id === o.id); const first = !state.docsRead.includes(o.id); if (first) state.docsRead.push(o.id); renewed.delete(`doc:${o.id}`); ctx.refreshEmphasis && ctx.refreshEmphasis(); sound('paper'); wm.open('doc', { title: d.title, size: d.photo ? 'l' : (manifest.docStyle === 'paper' || d.paper) ? 'm' : 's',   /* 1.39.18 (水無瀬病院 /dot-fps #3): a document with a picture gets the large window */ render: (el) => renderDocWindow(el, d, { paper: manifest.docStyle === 'paper' || !!d.paper, onDone: () => wm.close() }) });   /* 1.21.1: js/paper-doc.js renderDocWindow: the text in its own scroller, 読んだ below it (never over it), the picture left of the text on a low landscape screen, the picture shrunk before the text (js/panel-fit.js) */   /* 1.20.3: 読んだ at the end of the text closes it (then the comment) */   /* 1.17.0: game.json docStyle "paper" / docs.json "paper": the document as a sheet (js/paper-doc.js) */ if (first && d.feeling) ctx.monologue(d.feeling, Math.min(9, 2.4 + String(d.feeling).length * 0.09));   /* 1.20.3: the document alone in its window; the protagonist's comment comes after it is closed (ctx.monologue waits, see ctx.afterReading) and stays in 手帳 */ bus.emit('doc:read', { id: o.id }); ctx.save(); } },
     // locked stairs say why (the plan's hint, else the progression's lock text) and stay shut: [E] gives the reason in the thought band (1.9.1)
     stairs: { prompt: (o) => (o.locked && o.locked() ? `[E] ${lockedLabel(o.label || '階段', 'いまは使えません')}` : `[E] ${o.label || '階段を使う'}`),
       run: (o) => { if (o.locked && o.locked()) { ui.say(esc(o.hint || prog.lockText(o.unlock) || 'いまは、この階段を使えません。先に、いまの目標を進めましょう。'), 6, { urgent: true }); bus.emit('stairs:locked', { id: o.id, unlock: o.unlock }); return; } ctx.useStairs(o); } },
   };
-  function remove(kind, id) { const m = pickups.get(`${kind}:${id}`); if (!m) return; m.visible = false; world.group.remove(m); const i = world.interactables.indexOf(m); if (i >= 0) world.interactables.splice(i, 1); pickups.delete(`${kind}:${id}`); }
+  // 1.35.0 (夜勤明けの街 #11 「死んだら前のセーブポイントから再開」): a taken pickup is kept aside, so going back to a save made before it
+  // was taken (ctx.start({ restart, resume }) - a death back to the save, "try again" after an ending) puts it back where it lay
+  const gone = new Map();
+  function remove(kind, id) { const m = pickups.get(`${kind}:${id}`); if (!m) return; m.visible = false; world.group.remove(m); const i = world.interactables.indexOf(m); if (i >= 0) world.interactables.splice(i, 1); pickups.delete(`${kind}:${id}`); gone.set(`${kind}:${id}`, m); }
+  // back to a save: the pickups taken since it was made (not in its list of taken ones) lie where they lay again
+  function unremoveSince(keep) { if (!keep) return; const K = new Set(keep); for (const [k, m] of [...gone]) { if (K.has(k)) continue; m.visible = true; world.group.add(m); if (!world.interactables.includes(m)) world.interactables.push(m); pickups.set(k, m); gone.delete(k); } }
+  ctx.takenPickups = () => [...gone.keys()];
   ctx.removePickup = remove;
   const handlerOf = (kind) => ext.reg.interact.get(kind) || builtin[kind];
   let target = null;
@@ -608,6 +690,9 @@ export function createGame(cfg) {
       // the climb: rung by rung
       let last = -1;
       await tween(flight ? 0.55 : 0.8, (k) => { const i = Math.floor(k * n); if (i !== last && i < n) { last = i; rung(i); } const step = (k * n) % 1; fp.yOff = (up ? 1 : -1) * rise * k + Math.sin(step * Math.PI) * 0.035; if (k > 0.7) dark(true, 0.18); });
+      // 1.39.6 (夜勤明けの街 D-21: the climb up the shaft was flat): ctx.climbBeat(o, { up, dark }) - a game's moment in the dark of the shaft,
+      // before the hatch (a noise above, something falling past); a promise holds the climb there until it resolves
+      if (typeof ctx.climbBeat === 'function') { try { const b = ctx.climbBeat(o, { up, dark }); if (b && typeof b.then === 'function') await b; } catch (e) { console.error(e); } dark(true, 0.12); }
       // through the hatch / round the landing
       ctx.setFloor(to.floor || 0, to);
       fp.yOff = (up ? -1 : 1) * rise * 0.8; fp.pitch = up ? 0.35 : -0.3; const yaw1 = fp.yaw;
@@ -640,7 +725,7 @@ export function createGame(cfg) {
   // own colour), and an item a task still needs (tasks.json "needItems": ["ID"]) is marked where it lies, once the task is the one to do
   // (its `needs` done, its stage reached) - 「マッチ（ランプに要る）」. game.json "mapView": { "next": false } keeps the old pins.
   const pickupOf = (id) => world.interactables.find((o) => o.name === `item:${id}`);
-  ctx.nextTask = () => { const ok = (x) => x.steps && x.steps.length && ctx.canStart(x) === true; return tasks.find((x) => ok(x) && !x.optional) || tasks.find(ok) || null; };
+  ctx.nextTask = () => { const ok = (x) => x.steps && x.steps.length && !runningTasks.has(x.id) && ctx.canStart(x) === true; return tasks.find((x) => ok(x) && !x.optional) || tasks.find(ok) || null; };
   const mapPins = () => {
     const nextOn = !(manifest.mapView && manifest.mapView.next === false), nx = nextOn ? ctx.nextTask() : null;
     const out = tasks.filter((t) => t.station && ctx.canStart(t) === true).map((t) => ({ id: t.id, room: t.room, ...stationPos(t.station), label: nx && nx.id === t.id ? `次：${t.title}` : t.title, kind: 'task', next: !!(nx && nx.id === t.id) }));
@@ -687,7 +772,7 @@ export function createGame(cfg) {
   }
   for (const t of ext.tabs()) tm.registerTab({ id: t.id, label: t.label, icon: t.icon, after: t.after, render: (el) => t.render(el, ctx), badge: t.badge ? () => t.badge(ctx) : undefined, onShow: t.onShow ? () => t.onShow(ctx) : undefined, onKey: t.onKey, focus: t.focus });
   const pm = ctx.pm = createPauseMenu({
-    wm, tabMenu: tm, releaseNotes: rn, ...(uiDef('pause').renderSettings ? { renderSettings: (el, api) => uiDef('pause').renderSettings(el, api, ctx) } : {}), onTitle: () => (ctx.toTitle ? ctx.toTitle() : location.reload()), storage: safe(() => localStorage),
+    wm, tabMenu: tm, releaseNotes: rn, ...(uiDef('pause').renderSettings ? { renderSettings: (el, api) => uiDef('pause').renderSettings(el, api, ctx) } : {}), ...(uiDef('pause').renderPanel ? { renderPanel: (el, api) => uiDef('pause').renderPanel(el, api, ctx) } : {}), onTitle: () => (ctx.toTitle ? ctx.toTitle() : location.reload()), storage: safe(() => localStorage),
     canOpen: () => state.started && !state.ended && !ui.open && !MG.isActive() && !ctx.rnOpen && !tm.isOpen && !ctx.blockers.some((f) => f()),
     onSettings: (s) => { settings.calm = s.calm; root.dataset.gfCalm = s.calm || Q.has('calm') ? '1' : ''; settings.volume = s.volume; settings.hudAlpha = s.hudAlpha; ctx.calm = s.calm || Q.has('calm'); ctx.audio.volume = s.volume; safe(() => ctx.audio.setVolume(s.volume)); store.saveSettings(settings); bus.emit('settings:change', s); },
   });
@@ -729,7 +814,7 @@ export function createGame(cfg) {
   const kt = (x) => (x == null ? x : keyText(x, ctx.input === 'pad' ? 'pad' : ctx.isTouch ? 'touch' : 'mouse'));   // the step card's key names follow the device
   ctx.keyText = kt; ui.keys = () => (ctx.input === 'pad' ? 'pad' : ctx.isTouch ? 'touch' : 'mouse');
   function refreshGuide() {
-    const ok = (x) => x.steps && x.steps.length && ctx.canStart(x) === true;   // a required task first: an optional one (shiogaeri's 量水標) only when nothing required has steps
+    const ok = (x) => x.steps && x.steps.length && !runningTasks.has(x.id) && ctx.canStart(x) === true;   // a required task first: an optional one (shiogaeri's 量水標) only when nothing required has steps
     const t = tasks.find((x) => ok(x) && !x.optional) || tasks.find(ok) || null;
     if ((t && guideTask && t.id === guideTask.id) || (!t && !guideTask)) return;
     if (guide) { guide.destroy(); guide = null; }
@@ -746,7 +831,7 @@ export function createGame(cfg) {
     });
   }
   ctx.refreshGuide = refreshGuide;
-  for (const ev of ['game:start', 'task:done', 'stage:up', 'door:open', 'item:pickup', 'item:given', 'player:room', 'player:respawn']) bus.on(ev, () => setTimeout(refreshGuide, 0));
+  for (const ev of ['game:start', 'task:start', 'task:abort', 'task:done', 'stage:up', 'door:open', 'item:pickup', 'item:given', 'player:room', 'player:respawn']) bus.on(ev, () => setTimeout(refreshGuide, 0));
   // 1.21.0 (札の家 ドット版: a test scene / a story change that sets items or flags after game:start left the card on an optional task
   // while a required one could start): the guide is also re-checked once a second (refreshGuide does nothing when the task is the same)
   if (typeof setInterval === 'function') setInterval(() => { if (state.started && !state.ended) refreshGuide(); }, 1000);
@@ -921,7 +1006,10 @@ export function createGame(cfg) {
     const lit = light.intensity; light.intensity = 0; scene.add(light, light.target);
     ctx.setLight = (on) => { ctx.lightOn = !!on; light.intensity = ctx.lightOn ? lit : 0; bus.emit('player:light', { on: ctx.lightOn }); };
     const dir = new THREE.Vector3();
-    systems.push({ id: 'flashlight', def: { update: () => { if (!ctx.lightOn) return; light.position.copy(camera.position); camera.getWorldDirection(dir); light.target.position.copy(camera.position).addScaledVector(dir, 6); } }, inst: null });
+    // 1.39.1 (水無瀬病院 1.6.1): ctx.flashScale (0..1, default 1) dims the beam for a game that knows a near pale surface would blow out
+    // (the specimen shelves); set it every frame or leave it
+    ctx.flashScale = 1;
+    systems.push({ id: 'flashlight', def: { update: () => { if (!ctx.lightOn) return; light.intensity = lit * Math.max(0, Math.min(1, ctx.flashScale ?? 1)); light.position.copy(camera.position); camera.getWorldDirection(dir); light.target.position.copy(camera.position).addScaledVector(dir, 6); } }, inst: null });
     if (fl.on) ctx.setLight(true);
   } else ctx.setLight = () => {};
   ctx.visibility = () => (fp.crouching ? controls.crouchVisibility ?? 0.6 : 1) * (ctx.lightOn ? controls.lightVisibility ?? 1.3 : 1);
@@ -932,11 +1020,15 @@ export function createGame(cfg) {
   const gate = controls.gate || {};
   const GATE = { run: ['走れるようになりました', 'Shift', '［走る］'], crouch: ['しゃがめるようになりました', 'C', '［しゃがむ］'], light: ['懐中電灯が使えるようになりました', 'F', '［灯り］'], hide: ['隠れられるようになりました', '隠れ場所で E', '隠れ場所をタップ'] };
   ctx.controlOpen = (k) => !gate[k] || ctx.levelIndex(gate[k]) <= prog.index;
-  const notYet = () => ui.say(esc(controls.gateText || 'いまは、まだ使えません。先に、いまの目的を進めましょう。'), 3, { urgent: true });
+  // 1.41.2 (出口はこちらです 1.5.0 「[E] 隠れる と出るのに、押すと『まだ使えません』」): the reason is said per control (game.json
+  // controls.gateText: a string for all, or { hide, run, light, crouch }); the hide prompt says it too, without [E] (monster-std.js)
+  const GATE_WHY = { hide: 'まだ、隠れる時ではない。何かに追われたら、ここに隠れられる。' };   // wording-ok: the protagonist's own thought (ui.say band)
+  const gateWhy = ctx.controlWhy = (k) => (controls.gateText && typeof controls.gateText === 'object' ? controls.gateText[k] : typeof controls.gateText === 'string' ? controls.gateText : null) || GATE_WHY[k] || 'いまは、まだ使えません。先に、いまの目的を進めましょう。';
+  const notYet = (k) => ui.say(esc(gateWhy(k)), 3, { urgent: true });
   ctx.controlNotYet = notYet;
   if (gate.run) { const run0 = fp.running.bind(fp); fp.running = () => run0() && ctx.controlOpen('run'); }
-  if (gate.crouch) { const c0 = ctx.setCrouch; ctx.setCrouch = (on) => (on && !ctx.controlOpen('crouch') ? notYet() : c0(on)); }
-  if (gate.light) { const l0 = ctx.setLight; ctx.setLight = (on) => (on && !ctx.controlOpen('light') ? notYet() : l0(on)); }
+  if (gate.crouch) { const c0 = ctx.setCrouch; ctx.setCrouch = (on) => (on && !ctx.controlOpen('crouch') ? notYet('crouch') : c0(on)); }
+  if (gate.light) { const l0 = ctx.setLight; ctx.setLight = (on) => (on && !ctx.controlOpen('light') ? notYet('light') : l0(on)); }
   // 1.17.0: the opened control is shown as a big key card (js/control-help.js), not a toast that passes unread (水無瀬病院 #17 / #22)
   void GATE; installControlHelp(ctx);
 
@@ -973,13 +1065,31 @@ export function createGame(cfg) {
   // guiding the player (standard 1.13, js/guidance.js): ctx.lookTo, task "reach" / when(), game.json "pointer" and "hud"
   const guidance = installGuidance(ctx, { manifest, tasks, plan: wdef ? null : plan, stationPos, taskReg: (id) => ext.reg.task.get(id), reachOk: (t) => ctx.levelIndex(t.stage) <= prog.index && (t.needs || []).every((n) => state.tasks.includes(n)) });
   systems.push({ id: 'guidance', def: { update: (dt, c, active) => guidance.update(dt, active) }, inst: null });
+  // 1.44.0 (出口はこちらです 2026-11-29 (1.6.0) #6 「追跡開始の瞬間に完了通知 3 つ・懐中電灯の解放カード・STEP カードが重なって怖さが薄れる」): while a monster
+  // chases (ctx.fxState.chasing, or danger over 0.75) the HUD keeps to the minimum: <html data-gf-chase>, the notices wait (lane.hold, their time
+  // kept), a control hint that comes now waits in its queue, the STEP card and the control card hide, the goal chip stays as one dim line. 1.5 s
+  // after the chase it all comes back. game.json "hud": { "chaseQuiet": false } turns it off. ctx.chaseQuiet; bus 'hud:chase' { on }.
+  if ((manifest.hud || {}).chaseQuiet !== false) {
+    // 1.44.2: the moment a monster comes in (one more of them active) counts too, for 6 s - the chase of a story often starts with the
+    // monster's entrance, before it has seen the player (deguchi 1.7.0 live: the notices of the task that let it in stayed up)
+    let on = false, off = 0, inBefore = 0;
+    systems.push({ id: 'chase-quiet', def: { update: (dt, c, active) => {
+      const L = (ctx.monsters && ctx.monsters.list) || [], inNow = L.filter((m) => m.ai && m.ai.active).length;
+      if (inNow > inBefore && active) off = Math.max(off, 6); inBefore = inNow;
+      const f = ctx.fxState || {}, now = !!((active && (f.chasing || (f.danger || 0) > 0.75)) || ctx.chaseQuietTest);   // chaseQuietTest: check-playtest P75
+      if (now) off = Math.max(off, 1.5); else if (off > 0) off -= dt;
+      const want = now || off > 0; if (want === on) return; on = want; ctx.chaseQuiet = on;
+      if (typeof document !== 'undefined') document.documentElement.toggleAttribute('data-gf-chase', on);
+      lane.hold(on); bus.emit('hud:chase', { on });
+    } }, inst: null });
+  }
   // game.json "thoughtVoices": "assets/voice/list.json" (standard 1.13): a thought line with a recording in the list ({ key: { text, file, sec } }) is spoken, and stays up at least as long
   let thoughtVoices = null, thoughtNode = null;
   if (manifest.thoughtVoices && typeof fetch !== 'undefined') fetch(manifest.thoughtVoices).then((r) => (r.ok ? r.json() : {})).then((j) => { thoughtVoices = Object.fromEntries(Object.values(j).map((v) => [v.text, v])); }).catch(() => {});
   const thoughtDir = String(manifest.thoughtVoices || '').replace(/[^/]*$/, '');
   ctx.monologue = (text, sec = 2.2, o) => {
     if (readingNow()) { afterQ.push(() => ctx.monologue(text, sec, o)); return; }   // 1.20.3: after the document / card is closed
-    ctx.readLog.push(['say', String(text).slice(0, 40), Date.now()]);
+    ctx.readLog.push(['say', String(text).slice(0, 40), Date.now()]); cue('say', text);
     const v = thoughtVoices && thoughtVoices[text];
     if (v && !ctx.qa) { safe(() => thoughtNode && thoughtNode.stop && thoughtNode.stop()); safe(() => { thoughtNode = ctx.voiceLine(thoughtDir + v.file, null, { prio: (o && o.prio) || 'hint' }); }); sec = Math.max(sec, (v.sec || 0) + 1); }
     return ui.say(esc(text), sec, o);
@@ -1062,11 +1172,16 @@ ${it.desc}` : ''}`, ...(it.photo ? { img: it.photo } : {}) };
         Object.assign(state, { inv: snap.inv || [...startInv], docsRead: snap.docsRead || [], doors: snap.doors || [], visited: snap.visited || [] });
         prog.restore(snap.prog);
         state.tasks = [...(snap.tasks || [])]; state.flags = [...(snap.flags || [])];
-        for (const id of state.doors) { const d = world.doors.get(id); if (d && d.open() && d.snap) d.snap(); }   // a restored door is already open (no swing on load)
+        unremoveSince(snap.gone);
         for (const id of state.inv) remove('item', id);
+        for (const k of snap.gone || []) { const [kind, ...r] = k.split(':'); remove(kind, r.join(':')); }
         if (snap.pos) { placeCamera(snap.pos.x, snap.pos.z, snap.pos.floor || 0); fp.yaw = snap.pos.yaw || 0; }
         ctx.checkpoint = snap.cp ? { ...snap.cp } : snap.pos ? { x: snap.pos.x, z: snap.pos.z, yaw: snap.pos.yaw || 0, floor: snap.pos.floor || 0 } : { ...world.spawn, floor: world.spawn.floor || 0 };
       } else { ctx.checkpoint = { ...world.spawn, floor: world.spawn.floor || 0 }; if (!o.keepSave && !TEST_MODE) store.clear(); }
+      // 1.40.1 (夜勤明けの街 2026-11-28 #1 「セーブはその断面をしっかり保存して…死んで戻るとドアがあいていたりして」): every door is put back as the save
+      // has it - open if the save has it open, SHUT if it was opened after the save (before, only the saved ones were opened, and a door opened
+      // since stayed open after a death back to the save). A new game shuts them all. No swing, no event (the games' restore runs after this).
+      for (const [id, d] of world.doors) { if (!d.mesh || d.barrier) continue; const want = state.doors.includes(id); if (want && !d.isOpen) d.open(); else if (!want && d.isOpen) d.close(); if (d.snap) d.snap(); }
       for (const p of ext.reg.persist.list()) p.restore(resume ? (snap.ext && snap.ext[p.id]) ?? null : null, ctx, { ...o, resume, saved: resume ? snap : null });
       title.classList.add('hidden'); hud.classList.remove('hidden'); state.started = true; applyInput();
       // ?scene=<id> (standard 1.12): a known scene of ext.registerTestScenes runs after game:start; an unknown one says so and starts from the beginning
@@ -1074,7 +1189,9 @@ ${it.desc}` : ''}`, ...(it.photo ? { img: it.photo } : {}) };
       const testDef = { ...(ext.testScenes || {}), list: [...((ext.testScenes && ext.testScenes.list) || []), ...stageScenes(prog.levels, tasks)] }, testId = o.scene && sceneIn(testDef.list, o.scene) ? o.scene : null;
       state.started = true; unlockAudio(); bus.emit('game:start', { ...o, scene: testId || undefined, resume });
       if (testId) runTestScene(ctx, testDef, testId); else if (o.scene) ui.say(esc(`テストの場面「${o.scene}」はありません。最初から始めます。`), 6);
-      if (!resume && !o.quiet && !td.intro) ui.say(esc(data.stages.goal.sub || data.stages.goal.title), 6);
+      // 1.37.10 (夜勤明けの街 play test 2026-11-23 「最初に経路が出るのをやめてほしい」): goal "sub": "" says nothing at the start (the
+      // whole route at once spoils the way); without a "sub" the goal's title is said, as before
+      { const G0 = data.stages.goal || {}, line = 'sub' in G0 ? G0.sub : G0.title; if (!resume && !o.quiet && !td.intro && line) ui.say(esc(line), 6); }
       if (!blocked()) fp.lock();
       checkEndings();
     };
@@ -1090,7 +1207,8 @@ ${it.desc}` : ''}`, ...(it.photo ? { img: it.photo } : {}) };
   store.autosave(() => (state.started && !state.ended && !TEST_MODE ? snapshot() : null));
 
   // the same warm-up for things made after the boot (a block loaded later, js/block-loader.js): compile and upload them hidden
-  ctx.prewarmNow = async (extra = []) => { if (manifest.noPrewarm) return null; const r = await prewarm(renderer, scene, camera, { hidden: true, extra }); fg.armPrograms(); return r; };
+  // o.only (1.34.0): draw just `extra` (a later block's new bodies) instead of the whole scene; the first call always warms the whole scene
+  ctx.prewarmNow = async (extra = [], o = {}) => { const first = ctx.prewarmPending !== false || !ctx.prewarmReport; ctx.prewarmPending = false; if (manifest.noPrewarm) return null; const r = await prewarm(renderer, scene, camera, { hidden: true, extra: first || !o.only ? [...(ctx.warmObjects || []), ...extra] : extra, only: o.only && !first ? extra : null }); fg.armPrograms(); ctx.prewarmReport = ctx.prewarmReport || r; return r; };
   // ---- boot (behind the title: the game's pre-compile, tour, decode steps) ----
   ctx.boot = async () => {
     const btn = $('start-btn');
@@ -1105,18 +1223,26 @@ ${it.desc}` : ''}`, ...(it.photo ? { img: it.photo } : {}) };
       ctx.pixelStyle.sweep();
       try { ctx.warmImages = [...(ctx.warmImages || []), ...cfg.mods.pixel.pixelLedgerImages(await (await fetch(new URL('pixel-items.json', location.href).href)).json())]; } catch (e) { console.warn('pixel-items.json', e); }
     }
-    if (!manifest.noPrewarm) { try { ctx.prewarmReport = await prewarm(renderer, scene, camera, { hidden: true, extra: ctx.warmObjects || [] }); fg.armPrograms(); ctx.sceneAudit = auditScene(scene, renderer); if (ctx.sceneAudit.length && (ctx.debug || FrameGuard.query())) console.warn('[frame-guard] hitch risks: ' + ctx.sceneAudit.join(' / ')); } catch (e) { console.warn('prewarm', e); } }
+    // 1.33.0: with a block loader (ctx.blockGate) the title opens with the core only: compiling the scene and pre-painting the windows wait
+    // for the first block's loading card (block-loader runs ctx.prewarmPending / ctx.warmLater before its button opens), 2-3 s at CPU 4x
+    const deferWarm = !!ctx.blockGate && !manifest.warmAtTitle;
+    if (deferWarm) ctx.prewarmPending = !manifest.noPrewarm;
+    if (!manifest.noPrewarm && !deferWarm) { try { ctx.prewarmReport = await prewarm(renderer, scene, camera, { hidden: true, extra: ctx.warmObjects || [] }); fg.armPrograms(); ctx.sceneAudit = auditScene(scene, renderer); if (ctx.sceneAudit.length && (ctx.debug || FrameGuard.query())) console.warn('[frame-guard] hitch risks: ' + ctx.sceneAudit.join(' / ')); } catch (e) { console.warn('prewarm', e); } }
     // pre-paint every standard window (invisible): the first real open must not pay for layout / glyphs / image decode (perf: 150-450 ms at 4x CPU)
-    if (status) status.textContent = '画面を準備中…';
-    ctx.warmReport = await warmStandardUi({ text: corpusOf([data, manifest]), images: [...imagesOf(data.items, data.docs, data.things), ...(ctx.warmImages || [])], wm, tm, pm, rn, inv, owned: () => ctx.owned(), minigames: Object.keys(MG.TASKS), minigame: (id) => ctx.minigame(id), abortMinigame: MG.abort, steps: ctx.warmSteps });
+    // 1.34.0: behind a block card the windows are pre-painted without their pictures; the pictures are fetched at idle after the card (block-loader ctx.idleImages)
+    const warmImageList = () => [...imagesOf(data.items, data.docs, data.things), ...(ctx.warmImages || [])];
+    const warmUi = async () => { if (deferWarm) ctx.idleImages = warmImageList(); ctx.warmReport = await warmStandardUi({ text: corpusOf([data, manifest]), images: deferWarm ? [] : warmImageList(), wm, tm, pm, rn, inv, owned: () => ctx.owned(), minigames: Object.keys(MG.TASKS), minigame: (id) => ctx.minigame(id), abortMinigame: MG.abort, steps: ctx.warmSteps }); };
+    if (deferWarm) ctx.warmLater = warmUi; else { if (status) status.textContent = '画面を準備中…'; await warmUi(); }
     // the sound engine too (standard 1.16.3): opening the AudioContext and generating the reverb on the start click froze the first frame of play 111-356 ms;
     // prepared here it stays private until the first click / key, which then only adopts and resumes it (js/audio.js prepare)
     // (1.16.4) a game's own sound class (or one with its own init()) cannot adopt: the kit opens the context for it instead, handed to its first `new AudioContext()`
     if (ctx.audio && !ctx.audio.ctx) {
+      await audioOut();   // 1.46.2: the audio service is up before the first context (warmAudioOut)
       if (ctx.audio instanceof Audio && ctx.audio.init === Audio.prototype.init) { try { await ctx.audio.prepare(); } catch (e) { console.warn('audio prepare', e); } }
       else if (typeof ctx.audio.init === 'function' && !audioHandoff) { try { audioHandoff = preopenContext(); } catch (e) { console.warn('audio preopen', e); } await new Promise((r) => setTimeout(r, 0)); }
     }
     ctx.booted = true;
+    fg.holdDyn = false; if (fg.dyn) { fg.dyn.ema = fg.dyn.target; fg.dyn.bad = fg.dyn.good = 0; }   // 1.46.1: start judging the frames from here
     if (ctx.pixelStyle) ctx.pixelStyle.booted = true;
     if (status) status.textContent = '';
     if (btn) { btn.disabled = false; btn.textContent = saved ? (td.restartLabel || 'はじめから') : 'はじめる'; }
@@ -1142,6 +1268,7 @@ ${it.desc}` : ''}`, ...(it.photo ? { img: it.photo } : {}) };
   function frameBody(t) {
     fg.frame(t); ctx.jobs.run();
     if (!ctx.booted && !manifest.renderWhileBooting) { clock.getDelta(); return; }   // behind the title nothing is drawn until the boot steps are done (a time-sliced world build waits for frames: drawing a half-built scene every frame doubled the build time)
+    if (ctx.holdFrames && ctx.holdFrames()) { clock.getDelta(); return; }   // 1.33.0: a full-screen loading card (block-loader) covers the game: no world update, no draw (14 of a block's 24 s at CPU 4x were frames drawn behind it)
     const dt = Math.min(clock.getDelta(), 0.1);
     const active = state.started && !blocked();
     ctx.pad.poll(dt);
