@@ -121,5 +121,31 @@ export function createSound(ctx) {
     src.start(t); lfo.start(t); src.stop(t + sec + 0.2); lfo.stop(t + sec + 0.2);
     setTimeout(() => po({ vol: vol * 1.4, pan: o.pan ?? -0.2 }), sec * 450);
   }
-  return { po, knock, scrape, salt, sting, radio, update, silence };
+  // 1.7.0: the bell without a clapper (two inharmonic partials), the sweet's wrapper, children laughing a long way off, the phone, the stream
+  function bell(o = {}) {
+    const ac = A(); if (!ac) return; const t = ac.currentTime + 0.02, vol = o.vol ?? 0.3;
+    for (const [f, k, rel] of [[2093, 1, 0.9], [3350, 0.5, 0.6], [5120, 0.22, 0.35]]) { const os = ac.createOscillator(), g = ac.createGain(); os.frequency.value = f; env(ac, g, t, 0.003, vol * k * 0.5, 0.01, rel); os.connect(g); g.connect(pan(ac, o.pan ?? -0.1)).connect(out()); os.start(t); os.stop(t + rel + 0.1); }
+  }
+  function wrapper(o = {}) {
+    const ac = A(); if (!ac) return; const t0 = ac.currentTime + 0.02;
+    for (let i = 0; i < 6; i++) { const t = t0 + i * 0.07 + Math.random() * 0.04, src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); src.buffer = noiseBuf(ac, 0.1); f.type = 'bandpass'; f.frequency.value = 4200 + Math.random() * 2600; f.Q.value = 2; env(ac, g, t, 0.004, (o.vol ?? 0.3) * 0.6, 0.01, 0.05); src.connect(f); f.connect(g); g.connect(out()); src.start(t); }
+  }
+  function laugh(o = {}) {
+    const ac = A(); if (!ac) return; const t0 = ac.currentTime + 0.02, p = pan(ac, o.pan), lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1500; lp.connect(p); p.connect(out());
+    for (const [base, off] of [[520, 0], [610, 0.35]]) for (let i = 0; i < 5; i++) { const t = t0 + off + i * 0.17, os = ac.createOscillator(), g = ac.createGain(); os.type = 'triangle'; os.frequency.setValueAtTime(base * (1.12 - i * 0.04), t); os.frequency.exponentialRampToValueAtTime(base * (0.9 - i * 0.03), t + 0.11); env(ac, g, t, 0.015, (o.vol ?? 0.3) * (1 - i * 0.13), 0.03, 0.08); os.connect(g); g.connect(lp); os.start(t); os.stop(t + 0.2); }
+  }
+  let ringT = null;
+  function ring(on) {
+    clearInterval(ringT); ringT = null; if (!on) return;
+    const one = () => { const ac = A(); if (!ac) return; const t0 = ac.currentTime + 0.02; for (let i = 0; i < 8; i++) { const t = t0 + i * 0.075, os = ac.createOscillator(), g = ac.createGain(); os.type = 'square'; os.frequency.value = i % 2 ? 1318 : 1046; env(ac, g, t, 0.004, 0.05, 0.03, 0.03); os.connect(g); g.connect(out()); os.start(t); os.stop(t + 0.1); } };
+    one(); ringT = setInterval(one, 1500);
+  }
+  let brook = null;
+  function stream(k) {
+    const ac = A(); if (!ac) return;
+    if (!brook) { if (k <= 0.01) return; const src = ac.createBufferSource(); src.buffer = noiseBuf(ac, 3); src.loop = true; const g = ac.createGain(); g.gain.value = 0; for (const [f, q, v] of [[520, 0.8, 0.5], [1500, 1.2, 0.3], [3100, 1.4, 0.12]]) { const b = ac.createBiquadFilter(), bg = ac.createGain(), l = ac.createOscillator(), lg = ac.createGain(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; bg.gain.value = v; l.frequency.value = 0.4 + f / 2600; lg.gain.value = v * 0.4; l.connect(lg); lg.connect(bg.gain); l.start(); src.connect(b); b.connect(bg); bg.connect(g); } g.connect(out()); src.start(); brook = g; }
+    brook.gain.setTargetAtTime(k * 0.22, ac.currentTime, 0.3);
+  }
+  const hush = silence;
+  return { po, knock, scrape, salt, sting, radio, update, bell, wrapper, laugh, ring, stream, silence: () => { ring(false); if (brook) brook.gain.setTargetAtTime(0, A().currentTime, 0.4); hush(); } };
 }

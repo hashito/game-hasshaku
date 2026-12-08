@@ -62,6 +62,15 @@
   "seed": 359624685,
   "prompt": "An old rural bus stop with a small weathered wooden waiting shelter beside a narrow village road on a summer evening in Japan in 2008, green rice fields, dark cedar-covered mountains close behind, a single travel bag left on the bench, low golden light, quiet and empty, no people, rural Japan in 2008, realistic photo, 35mm film snapshot, natural colours, no text, no letters, no writing, no signs, no logos, no labels"
  },
+ "ph-bell": {
+  "file": "assets/photos/ph-bell.webp",
+  "bytes": 118890,
+  "size": "1080x739",
+  "quality": 76,
+  "model": "flux1-dev-fp8 (ComfyUI, local)",
+  "seed": 474935281,
+  "prompt": "An old dull brass bear bell with a worn leather strap lying on a folded faded indigo cloth, close-up, dim warm light, dark wood behind, shallow depth of field, rural Japan in 2008, realistic photo, 35mm film snapshot, natural colours, no text, no letters, no writing, no signs, no logos, no labels"
+ },
  "ph-butsudan": {
   "file": "assets/photos/ph-butsudan.webp",
   "bytes": 116760,
@@ -70,6 +79,33 @@
   "model": "flux1-dev-fp8 (ComfyUI, local)",
   "seed": 817417483,
   "prompt": "An old Japanese family Buddhist altar butsudan with its black lacquered doors open, standing against the wall of a dim tatami living room, brass candle holders and an incense bowl, plain dark wooden memorial tablets with no writing, one tablet turned to face the wall, dim evening light, no people, rural Japan in 2008, realistic photo, 35mm film snapshot, natural colours, no text, no letters, no writing, no signs, no logos, no labels"
+ },
+ "ph-candy": {
+  "file": "assets/photos/ph-candy.webp",
+  "bytes": 127144,
+  "size": "1080x739",
+  "quality": 68,
+  "model": "flux1-dev-fp8 (ComfyUI, local)",
+  "seed": 870507241,
+  "prompt": "One small hard candy wrapped in plain twisted red and white striped paper lying at the foot of an old moss-covered stone in a forest shrine, fallen cedar needles, dim dusk light, close-up, shallow depth of field, nobody, rural Japan in 2008, realistic photo, 35mm film snapshot, natural colours, no text, no letters, no writing, no signs, no logos, no labels"
+ },
+ "ph-charm": {
+  "file": "assets/photos/ph-charm.webp",
+  "bytes": 122006,
+  "size": "1080x739",
+  "quality": 80,
+  "model": "flux1-dev-fp8 (ComfyUI, local)",
+  "seed": 357014987,
+  "prompt": "A small plain white cotton pouch sewn shut with thick uneven red thread, the size of a palm, resting on a folded faded indigo cloth, a few grains of coarse salt beside it, close-up, dim warm light, dark wood behind, shallow depth of field, rural Japan in 2008, realistic photo, 35mm film snapshot, natural colours, no text, no letters, no writing, no signs, no logos, no labels"
+ },
+ "ph-chest": {
+  "file": "assets/photos/ph-chest.webp",
+  "bytes": 121896,
+  "size": "1080x739",
+  "quality": 80,
+  "model": "flux1-dev-fp8 (ComfyUI, local)",
+  "seed": 535972221,
+  "prompt": "An opened long old Japanese wooden storage chest with black iron fittings in a dim storeroom, seen from above, lined with a faded indigo cloth, on the cloth lie three objects side by side, a rusty brass hand bell, a small white cloth pouch sewn shut, and an old small ladies wristwatch with a leather strap, light of a flashlight, nobody, rural Japan in 2008, realistic photo, 35mm film snapshot, natural colours, no text, no letters, no writing, no signs, no logos, no labels"
  },
  "ph-clipping": {
   "file": "assets/photos/ph-clipping.webp",
@@ -304,6 +340,24 @@
   "model": "flux1-dev-fp8 (ComfyUI, local)",
   "seed": 773074245,
   "prompt": "An old hand-bound Japanese record book of washi paper tied with string lying open on a dusty wooden storeroom shelf, faint brush ink columns blurred and illegible, a faded drawing of a very tall figure in a wide hat beside a small house, dim lantern light, rural Japan in 2008, realistic photo, 35mm film snapshot, natural colours, no text, no letters, no writing, no signs, no logos, no labels"
+ },
+ "ph-phone-call": {
+  "file": "assets/photos/ph-phone-call.webp",
+  "bytes": 74084,
+  "size": "1080x739",
+  "quality": 80,
+  "model": "flux1-dev-fp8 (ComfyUI, local)",
+  "seed": 295429035,
+  "prompt": "Close-up of an old 2000s Japanese silver flip mobile phone held open in a trembling hand in thick grey morning fog, the small screen glowing bright with a plain blurred shape, a country road and a dark hedge out of focus behind, cold light, rural Japan in 2008, realistic photo, 35mm film snapshot, natural colours, no text, no letters, no writing, no signs, no logos, no labels"
+ },
+ "ph-phone-mail": {
+  "file": "assets/photos/ph-phone-mail.webp",
+  "bytes": 97764,
+  "size": "1080x739",
+  "quality": 80,
+  "model": "flux1-dev-fp8 (ComfyUI, local)",
+  "seed": 248459284,
+  "prompt": "Close-up of an old 2000s Japanese silver flip mobile phone held open in one hand on a rural bus stop bench at dusk, its small screen glowing pale blue with a blurred unreadable message, thumb on the keypad, green rice fields out of focus behind, rural Japan in 2008, realistic photo, 35mm film snapshot, natural colours, no text, no letters, no writing, no signs, no logos, no labels"
  },
  "ph-pole": {
   "file": "assets/photos/ph-pole.webp",

@@ -11,6 +11,8 @@ export const CAST = {
   'Ｋさん': { speaker: 109, name: '東北イタコ', speed: 0.9, pitch: -0.06, intonation: 0.85 },
   // the thing behind the sliding door in Ｋさん's voice (the night): flatter, a touch lower, through the wall
   'Ｋさんの声': { speaker: 109, name: '東北イタコ', speed: 0.86, pitch: -0.09, intonation: 0.5, preset: 'wall' },
+  // the call from 「母」 on the front road: a young woman's voice, kind and flat, through the phone
+  '母の声': { speaker: 2, name: '四国めたん', speed: 0.86, pitch: -0.07, intonation: 0.6, preset: 'phone' },
   '店のおばさん': { speaker: 20, name: 'もち子さん', speed: 0.95, pitch: -0.04, intonation: 1.0 },
   // 八尺様: a low female voice, slow and flat (compare with the synthesised po in js/ext/sound.js)
   '窓の外': { speaker: 14, name: '冥鳴ひまり', speed: 0.7, pitch: -0.12, intonation: 0.3, preset: 'wall' },
@@ -38,7 +40,10 @@ export function spokenLines() {
       lines.push({ id: `v-${key}-${index}`.replace(/_/g, '-'), key, index, who: o.who, cast, text, preset, at: o.at, raw: o.text });
     });
   }
-  if (talk.door_choice?.who) lines.push({ id: 'v-door-choice', key: 'door_choice', index: 0, who: talk.door_choice.who, cast: CAST['戸の向こう'], text: talk.door_choice.text.split('\n')[0].replace(/[「」]/g, ''), preset: 'wall', raw: talk.door_choice.text.split('\n')[0] });
+  for (const [key, who] of [['door_choice', '戸の向こう'], ['ride_stop', 'Ｋさんの声']]) {   // a choice: its first line is spoken
+    const c = talk[key]; if (!c) continue; const first = c.text.split('\n')[0];
+    lines.push({ id: `v-${key}`.replace(/_/g, '-'), key, index: 0, who: c.who, cast: CAST[who], text: first.replace(/[「」]/g, ''), preset: 'wall', raw: first });
+  }
   return lines;
 }
 

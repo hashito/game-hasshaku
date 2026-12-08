@@ -3,7 +3,8 @@
 //   S12  every way to die ends in the death window, and "try again" puts you back at the stage's start with the stage reset
 //        L3: opening the door to the voice / leaving black salt, L4: the white figure catching you, L5: looking at the window
 //   S2   answering "keep it shut" is safe
-//   S18  both endings: 帰れない家 (records missing) and 写真を持って (all three records)
+//        1.7.0: the voice in the reeds, the bag of salt (one death forgiven), the sheets on the window, the futon, the phone, the sweet, the jizo
+//   S18  the endings: 帰れない家 (records missing), 写真を持って (all three records), もう一泊 (getting off) and back into the van
 //   node tools/playthrough.mjs [--shots dir]
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -21,7 +22,7 @@ for (let i = 0; i < 50; i++) { if (await fetch(base).then((r) => r.ok).catch(() 
 const p = await launch({ width: 1280, height: 720 });
 const t0 = Date.now(), log = (...a) => console.log(`${((Date.now() - t0) / 1000).toFixed(1).padStart(5)}s`, ...a);
 let failed = 0;
-const expect = (ok, m) => { if (!ok) failed++; log(ok ? 'ok  ' : 'FAIL', m); };
+const expect = (ok, m) => { if (!ok) { failed++; G('({ room: g.state.room, lvl: g.prog.index, wm: g.wm.current, pos: [g.camera.position.x, g.camera.position.z], target: g.target && `${g.target.kind}:${g.target.id}`, ai: g.monsters && g.monsters.list[0] && g.monsters.list[0].ai.state, ride: hk.st.ride, curse: hk.st.curse, phone: hk.st.phone, ui: !!g.ui.open, dying: hk.dying(), open: g.wm.isOpen, blk: g.blockers.map((b) => !!b()), win: [...document.querySelectorAll(".wm-win, .gf-overlay")].filter((e) => e.getClientRects().length).map((e) => e.id || e.className) })').then((x) => log('     at', JSON.stringify(x))).catch(() => {}); } log(ok ? 'ok  ' : 'FAIL', m); };
 const G = (expr) => p.eval(`(() => { const g = window.__game, hk = window.__hk; return JSON.stringify(${expr}); })()`).then(JSON.parse);
 const run = (body) => p.eval(`(async () => { const g = window.__game, hk = window.__hk; ${body} })()`);
 const shot = async (name) => shots && p.shot(path.join(shots, `${name}.jpg`));
@@ -29,7 +30,7 @@ const frames = (n = 4) => run(`for (let i = 0; i < ${n}; i++) await new Promise(
 const deathText = () => p.eval("(document.querySelector('.hk-death-text') || {}).textContent || ''");
 const retry = async () => { await p.eval("document.querySelector('.hk-death [data-retry]').click()"); await sleep(400); };
 const toStage = (ids) => run(`for (const id of ${JSON.stringify(ids)}) if (!g.state.tasks.includes(id)) g.completeTask(id, { quiet: true }); for (let i = 0; i < 5 && (g.ui.open || g.wm.isOpen); i++) { g.ui.close && g.ui.close(); g.wm.isOpen && g.wm.close(); await new Promise((r) => setTimeout(r, 50)); }`);
-const L2 = ['T_SHOP', 'T_REPORT'], L3 = [...L2, 'T_SALT_NW', 'T_SALT_NE', 'T_SALT_SW', 'T_SALT_SE', 'T_WINDOW', 'T_SEAL'];
+const L2 = ['T_SHOP', 'T_REPORT'], L3 = [...L2, 'T_SALT_NW', 'T_SALT_NE', 'T_SALT_SW', 'T_SALT_SE', 'T_WINDOW', 'T_KEEP', 'T_SEAL'];
 const closeUi = () => run(`for (let i = 0; i < 5 && (g.ui.open || (g.wm.isOpen && g.wm.current !== 'death' && g.wm.current !== 'ending')); i++) { const b = document.querySelector('.win-foot button, .pg-levelup button'); if (b) b.click(); else if (g.ui.close) g.ui.close(); await new Promise((r) => setTimeout(r, 80)); }`);
 
 async function start() {
@@ -74,14 +75,25 @@ try {
   // black salt: death
   await run(`window.__hkSalt = true; hk.st.night = 110; hk.st.dark.NW = 1.349;`);
   for (let i = 0; i < 40 && !(await deathText()); i++) await sleep(300);
-  expect((await deathText()).includes('盛り塩'), 'leaving a plate black breaks the guard (death)');
+  expect((await deathText()).includes('黒い塩'), 'leaving a plate black breaks the guard (death)');
   await retry();
   // changing black salt in time
   await run(`hk.st.night = 30; hk.st.dark.NW = 0.9; g.teleport({ x: -10.0, z: 5.2, yaw: Math.atan2(0.9, 1.1) }); g.fp.pitch = -0.5;`); await frames(6);
   const tgt = await G('g.target && g.target.kind + ":" + g.target.id');
   if (tgt === 'hk-salt:NW') { await p.key('KeyE'); await sleep(300); }
   expect(tgt === 'hk-salt:NW' && (await G('hk.st.dark.NW')) < 0.1, 'a black plate can be changed with [E] (it turns white)');
-  await run('window.__hkSalt = false; hk.skipNight();'); await sleep(2500); await closeUi(); await sleep(500);
+  // the newspaper: a sheet comes loose, is pressed back with [E]; left hanging the salt darkens faster; under the futon the hours run faster
+  await run(`hk.st.fired = []; hk.st.night = 59.5; hk.st.peels = 0; hk.st.peel = [null, null];`); await sleep(1200);
+  expect(await G('!!hk.st.peel[0]'), 'a sheet of the newspaper comes loose at its time');
+  await run(`const q = hk.V().parts.peelAt[0]; g.teleport({ x: q.x, z: 4.6, yaw: 0 }); g.fp.pitch = 0;`); await frames(6);
+  expect((await G('g.target && g.target.kind')) === 'hk-paper', 'the loose sheet can be used'); await shot('03b_peel'); await p.key('KeyE'); await sleep(300);
+  expect(await G('!hk.st.peel[0]'), '[E] presses the sheet back');
+  await run('hk.setFuton(true);'); const n0 = await G('hk.st.night'); await sleep(2000); const n1 = await G('hk.st.night'); await shot('03c_futon'); await p.key('KeyE'); await sleep(200);
+  expect(n1 - n0 > 2.4 && !(await G('!!hk.st.futon')), `the futon: the night runs faster (${(n1 - n0).toFixed(1)} s in 2 s) and [E] gets out`);
+  // the bag of salt: the first death is forgiven, the second is not
+  await run(`g.state.inv.push('I_CHARM'); window.__hkSalt = true; hk.st.dark.NW = 1.349;`); await sleep(900);
+  expect(!(await deathText()) && (await G("hk.st.saltUsed && !g.state.inv.includes('I_CHARM') && hk.st.dark.NW < 0.2")), 'the bag of salt goes instead, once');
+  await run(`window.__gfChoice = 'front'; window.__hkSalt = false; hk.skipNight();`); await sleep(2500); await closeUi(); await sleep(500);
   expect((await G('g.prog.index')) === 3, 'seven o\'clock: the morning (L4)');
   // ---- L4: the chase (standard monster): standing still in the open is caught
   await run(`g.teleport({ x: 0.5, z: -14, yaw: 0 });`); await frames(4);
@@ -92,6 +104,25 @@ try {
   await shot('05_death_monster');
   await retry(); await frames(4);
   expect((await G('g.prog.index')) === 3, 'try again from the start of the morning');
+  // the phone: not answered = nothing; answered = she knows where you are
+  await run(`hk.st.morning = true; window.__gfChoice = 'keep'; if (!g.state.tasks.includes('T_KEY')) g.completeTask('T_KEY', { quiet: true });`); await closeUi();
+  await run(`g.teleport({ x: -2, z: 8, yaw: 0 });`); await sleep(900);
+  expect((await G('hk.st.phone')) === 'off', 'the phone rings on the road in front of the house and can be turned off');
+  await run(`hk.st.phone = null; window.__gfChoice = 'open';`); await sleep(900);
+  expect(await G("hk.st.phone === 'answered' && g.monsters.list[0].ai.state.match(/chase|seek/)"), 'answering it brings her');
+  await run(`window.__gf.modules.monsterStd.drive('reset');`);
+  // the stream: the voice in the reeds kills, the path beside it does not; the jizo set upright silences it
+  await run(`hk.st.sawaTold = true; g.teleport({ x: -21.2, z: -13.6, yaw: Math.PI / 2 });`); await sleep(1200);
+  expect(!(await deathText()) && (await G("hk.st.fired.includes('w0')")), 'on the path along the stream her voice calls, and nothing happens');
+  await shot('05b_reeds'); await p.key('KeyW', 'down'); for (let i = 0; i < 30 && !(await deathText()); i++) await sleep(250); await p.key('KeyW', 'up');
+  expect((await deathText()).includes('葦の奥'), 'walking into the reeds after the voice: death'); await retry(); await frames(4);
+  await run(`g.teleport({ x: -20.6, z: -16.6, yaw: 0.7 }); const m = hk.X().inter.jizo.position, q = g.camera.position; g.fp.yaw = Math.atan2(-(m.x - q.x), -(m.z - q.z)); g.fp.pitch = Math.atan2(m.y - q.y, Math.hypot(m.x - q.x, m.z - q.z));`); await frames(6);
+  expect((await G('g.target && g.target.kind')) === 'hk-jizo', 'the fallen jizo can be used'); await p.key('KeyE'); await sleep(300); await run(`g.teleport({ x: -25.4, z: -13.7, yaw: Math.PI / 2 });`); await sleep(900);
+  expect((await G('hk.st.jizo')) && !(await deathText()), 'with the jizo upright the reeds are only reeds');
+  // the sweet on the stone: once she has seen you, she is called away
+  await run(`if (!g.state.inv.includes('I_CANDY')) g.state.inv.push('I_CANDY'); hk.X().sync(); g.teleport({ x: 7.6, z: -7.4, yaw: 0 }); g.fp.pitch = -0.2;`); await frames(6);
+  expect((await G('g.target && g.target.kind')) === 'hk-stone', 'the sweet can be offered at the stone'); await p.key('KeyE'); await sleep(300);
+  expect(await G("hk.st.offered && !g.state.inv.includes('I_CANDY')"), 'the sweet is on the stone');
   // ---- L5: the van
   await toStage(['T_DAWN', 'T_KEY', 'T_GATE', 'T_CAR']); await closeUi(); await sleep(600);
   expect((await G('g.prog.index')) === 4, 'in the van (L5)');
@@ -100,19 +131,23 @@ try {
   expect((await deathText()).includes('窓の外'), 'keeping your eyes on the window: death');
   await retry(); await frames(4);
   expect((await G('hk.st.ride')) < 3, 'try again: the ride starts over');
-  await p.key('Space', 'down');
+  // the talisman burns the hand that never lets go
+  await p.key('Space', 'down'); await sleep(7500); expect(await G('hk.st.burnt || hk.st.heat > 0.3'), 'gripping all the time: the talisman gets too hot'); await p.key('Space', 'up');
+  // getting off when the voice says so: もう一泊, and one button goes back into the van
+  await run(`window.__gfChoice = 'open'; hk.st.curse = 0; hk.st.ride = 38.4;`); await p.waitFor("document.querySelector('#gf-ending')", 15000).catch(() => {});
+  expect((await p.eval("(document.querySelector('#gf-ending') || {}).innerText || ''")).length > 0 && !(await G('g.state.ended')), 'getting off: the ending もう一泊, the save is kept'); await sleep(600); await shot('06b_loop');
+  await run(`window.__gfChoice = 'keep'; [...document.querySelectorAll('#gf-ending button')].find((b) => /やり直す/.test(b.textContent)).click();`); await sleep(600);
+  expect((await G('g.prog.index === 4 && hk.st.ride < 3')) && !(await p.eval("!!document.querySelector('#gf-ending')")), 'and back into the van from its start');
   await run('hk.skipRide();');
-  await p.waitFor("document.querySelector('.hk-ending')", 20000).catch(() => {});
-  await p.key('Space', 'up');
-  expect((await G('g.state.ended')) === 'E_SAFE', 'holding the talisman to the border: ending 帰れない家 (records missing)');
+  await p.waitFor("window.__game.state.ended", 20000).catch(() => {});
+  expect((await G('g.state.ended')) === 'E_SAFE', 'past the border: ending 帰れない家 (records missing)');
   await shot('07_ending_safe');
   // ---- the other ending: all three records read
   await start();
   await run(`g.state.docsRead.push('N_LETTER', 'N_PHOTO', 'N_DIARY');`);
   await toStage([...L3, 'T_DAWN', 'T_KEY', 'T_GATE', 'T_CAR']); await closeUi(); await sleep(600);
-  await p.key('Space', 'down'); await run('hk.skipRide();');
-  await p.waitFor("document.querySelector('.hk-ending')", 20000).catch(() => {});
-  await p.key('Space', 'up');
+  await run(`window.__gfChoice = 'keep'; hk.skipRide();`);
+  await p.waitFor("window.__game.state.ended", 20000).catch(() => {});
   expect((await G('g.state.ended')) === 'E_REMEMBERED', 'with all three records: ending 写真を持って');
   await shot('08_ending_remembered');
   const errs = p.errors.filter((e) => !/favicon|googletagmanager/.test(e));

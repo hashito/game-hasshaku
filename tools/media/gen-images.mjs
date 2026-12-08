@@ -1,27 +1,31 @@
 // Picture generator (Issue #1): node tools/media/gen-images.mjs [--only ph-] [--force] [--seed N] [--bump] [--post-only]
-// ComfyUI flux1-dev-fp8 at 127.0.0.1:8188, one job at a time (waits for an empty queue). Raw PNG -> tools/_raw/img/<id>.png
+// FLUX through the local queue API (127.0.0.1:8765), one job at a time. Raw PNG -> tools/_raw/img/<id>.png
 // (+ <id>.s<seed>.png of every try); then tools/media/post-images.py finishes it (look, size, seamless tile, webp under a byte limit).
 // Chosen seeds: tools/media/seeds.json. A new try for one picture: --only <id> --force --bump (or --seed N).
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { IMAGES } from './spec-image.mjs';
-import { root, RAW, ensure, log, hash, val, seeds, saveSeeds, comfyRun, lock } from './lib.mjs';
+import { root, RAW, ensure, log, hash, val, seeds, saveSeeds, lock } from './lib.mjs';
 
 const args = process.argv.slice(2);
 const force = args.includes('--force'), only = val(args, '--only'), postOnly = args.includes('--post-only'), bump = args.includes('--bump');
 const rawDir = path.join(RAW, 'img');
 
-const flux = (prompt, [w, h], seed) => ({
-  4: { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: 'flux1-dev-fp8.safetensors' } },
-  6: { class_type: 'CLIPTextEncode', inputs: { text: prompt, clip: ['4', 1] } },
-  10: { class_type: 'FluxGuidance', inputs: { guidance: 3.0, conditioning: ['6', 0] } },
-  7: { class_type: 'CLIPTextEncode', inputs: { text: '', clip: ['4', 1] } },
-  5: { class_type: 'EmptySD3LatentImage', inputs: { width: w, height: h, batch_size: 1 } },
-  3: { class_type: 'KSampler', inputs: { seed, steps: 24, cfg: 1.0, sampler_name: 'euler', scheduler: 'simple', denoise: 1.0, model: ['4', 0], positive: ['10', 0], negative: ['7', 0], latent_image: ['5', 0] } },
-  12: { class_type: 'VAEDecode', inputs: { samples: ['3', 0], vae: ['4', 2] } },
-  9: { class_type: 'SaveImage', inputs: { filename_prefix: 'hasshaku_flux', images: ['12', 0] } },
-});
+// one picture through the local queue API (never ComfyUI directly), FLUX
+async function queueImage(prompt, [w, h], seed) {
+  const Q = process.env.MEDIA_QUEUE_URL || 'http://127.0.0.1:8765';
+  const r = await fetch(`${Q}/v1/jobs`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'image', params: { prompt, n: 1, model: 'flux', size: `${w}x${h}`, seed } }) });
+  if (!r.ok) throw new Error(`queue ${r.status} ${await r.text()}`);
+  const { id } = await r.json();
+  for (let i = 0; i < 1800; i++) {
+    await new Promise((res) => setTimeout(res, 2000));
+    const s = await (await fetch(`${Q}/v1/jobs/${id}`)).json();
+    if (s.status === 'done') { const b = Buffer.from(await (await fetch(s.files[0].download_url)).arrayBuffer()); await fetch(`${Q}/v1/jobs/${id}`, { method: 'DELETE' }).catch(() => {}); return b; }
+    if (s.status !== 'queued' && s.status !== 'running') throw new Error(`job ${s.status}: ${JSON.stringify(s).slice(0, 300)}`);
+  }
+  throw new Error('queue timeout');
+}
 
 function post(id) {
   const out = execFileSync('python', ['-I', path.join(root, 'tools/media/post-images.py'), '--id', id], { encoding: 'utf8' });
@@ -42,7 +46,7 @@ async function main() {
     seeds[it.id] = seed; saveSeeds();
     const t0 = Date.now();
     try {
-      const { buf } = await comfyRun(flux(it.prompt, it.gen, seed), 'images', it.id);
+      const buf = await queueImage(it.prompt, it.gen, seed);
       fs.writeFileSync(raw, buf); fs.writeFileSync(path.join(rawDir, `${it.id}.s${seed}.png`), buf);
     } catch (e) { log('FAIL', it.id, e.message); continue; }
     log('ok', it.id, `seed ${seed}`, ((Date.now() - t0) / 1000).toFixed(0) + 's', JSON.stringify(post(it.id)));

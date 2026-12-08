@@ -60,13 +60,25 @@
 .hk-pip[data-state="tainted"] { border-color: var(--gf-accent); color: var(--gf-accent-hover); }
 .hk-pip[data-state="critical"] { border-color: var(--gf-danger); color: var(--gf-text); background: #3a1712; }
 .hk-panel-help { margin: 8px 0 0; font-size: 12px; color: var(--gf-text-dim); max-width: 240px; line-height: 1.6; }
-.hk-ride { position: fixed; left: 50%; bottom: calc(132px + var(--gf-safe-bottom, 0px)); transform: translateX(-50%); z-index: 30; width: min(440px, 88vw);
-  background: var(--gf-panel-soft); border: 1px solid var(--gf-border); border-radius: var(--gf-radius, 4px); padding: 10px 14px; color: var(--gf-text); text-align: center; }
+.hk-watch { margin: -4px 0 8px; color: var(--gf-accent-hover); font-size: 14px; letter-spacing: 0.08em; }
+.hk-pip[data-state="unseen"] { color: transparent; border-style: dashed; }
+/* the van (1.7.0): one low strip at the foot of the screen, the window and the road stay in view */
+.hk-ride { position: fixed; left: 50%; bottom: calc(14px + var(--gf-safe-bottom, 0px)); transform: translateX(-50%); z-index: 30; width: min(560px, 94vw);
+  background: var(--gf-panel-soft); border: 1px solid var(--gf-border); border-radius: var(--gf-radius, 4px); padding: 8px 14px 10px; color: var(--gf-text); text-align: center; }
+.hk-ride-where { margin: 0 0 4px; font-size: 13px; color: var(--gf-text); letter-spacing: 0.06em; }
+.hk-ride-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.hk-bar--heat i { /* pair-ok */ background: #d9904a; }
+body.hk-riding #say { bottom: calc(206px + var(--gf-safe-bottom, 0px)); }
+/* under the futon: almost nothing to see, the way out at the foot */
+.hk-dark { position: fixed; inset: 0; z-index: 28; background: radial-gradient(ellipse at 50% 60%, rgba(20,16,12,0.9), rgba(0,0,0,0.985) 60%); color: var(--gf-text); display: flex; align-items: flex-end; justify-content: center; padding-bottom: calc(150px + var(--gf-safe-bottom, 0px)); }
+.hk-dark[hidden] { display: none; }
+.hk-dark-out { min-height: var(--gf-hit, 44px); }
 .hk-bar { /* pair-ok */ height: 6px; background: var(--gf-surface-2); border-radius: 3px; overflow: hidden; margin-bottom: 8px; }
 .hk-bar i { /* pair-ok */ display: block; height: 100%; width: 0; background: var(--gf-accent); transition: width 0.2s linear; }
 .hk-bar--curse i { /* pair-ok */ background: var(--gf-danger); }
-.hk-ride-threat { min-height: 1.6em; margin: 0 0 8px; font-family: var(--hk-serif); color: var(--gf-accent-hover); }
+.hk-ride-threat { min-height: 1.6em; margin: 0 0 6px; font-family: var(--hk-serif); color: var(--gf-accent-hover); }
 .hk-grip { min-height: var(--gf-hit, 44px); width: 100%; touch-action: none; user-select: none; }
+.hk-grip[data-on="hot"] { background: #5a2a1c; color: #f3e6d8; }
 .hk-grip[data-on="1"] { background: var(--gf-accent-hover); color: var(--gf-accent-ink); }
 body:not(.touch) .hk-grip::after { content: "（Space・E）"; font-size: 12px; margin-left: 0.4em; }
 .hk-light { min-height: var(--gf-hit, 44px); min-width: var(--gf-hit, 44px); }
@@ -91,3 +103,9 @@ body:not(.touch) .hk-grip::after { content: "（Space・E）"; font-size: 12px; 
 /* the standard align mini game draws a barcode; here it is a bottle and a paper charm (review 2026-11-09) */
 #mg .al-item { background: #cfc39c; color: #2b2016; border-color: #5b4632; place-items: center; }
 #mg .al-item span { background: transparent; color: #2b2016; font-size: 11px; }
+
+/* a choice with a picture fits its window without scrolling (1.7.0: the long chest, the phone); four answers stand in one column */
+.gf-talk:has(> .gf-talk-choices) > .gf-talk-img { max-height: 19vh; }
+@media (min-height: 500px) { .gf-talk-choices:has(> :nth-child(4)) { flex-direction: column; align-items: stretch; gap: 8px; margin-top: 6px; } .gf-talk-choices:has(> :nth-child(4)) .gf-talk-choice { text-align: left; } }
+@media (max-height: 499px) { .gf-talk:has(> .gf-talk-choices) > .gf-talk-img { display: none; } }
+body.hk-riding #prompt { display: none; }

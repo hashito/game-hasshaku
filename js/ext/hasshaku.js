@@ -27,11 +27,14 @@ export function makeHasshaku(o = {}) {
   const band = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.022, 28, 1, true), ribbon); band.position.y = 0.012;
   hat.add(brimTop, crown, band); void brimGeo;
   hat.traverse((m) => { if (m.isMesh) m.castShadow = true; });
+  // the long black hair (1.7.0: she read as a faceless white mannequin): strands from under the hat to the waist, over both shoulders and
+  // across most of the face, so that only the chin and one eye are ever made out
+  if (head) head.add(longHair());
   if (head) { hat.position.set(0, 0.105, -0.005); hat.rotation.x = 0.08; head.add(hat); }
   else { hat.position.y = HEIGHT + 0.02; root.add(hat); }
   // the long off-white dress, from the waist to the ankles (the standard skirt stops at the knee); legs move inside it
   const dressMat = new THREE.MeshStandardMaterial({ color: 0xd8d5c4, roughness: 0.95, side: THREE.DoubleSide });
-  const prof = [[0.2, 1.0], [0.21, 0.92], [0.25, 0.6], [0.3, 0.3], [0.33, 0.1], [0.34, 0.06]].map(([r, y]) => new THREE.Vector2(r, y));
+  const prof = [[0.095, 1.2], [0.118, 1.12], [0.15, 1.05], [0.19, 0.99], [0.21, 0.92], [0.25, 0.6], [0.3, 0.3], [0.33, 0.1], [0.34, 0.06]].map(([r, y]) => new THREE.Vector2(r, y));
   const dressGeo = new THREE.LatheGeometry(prof, 32);
   const dp = dressGeo.attributes.position;
   for (let i = 0; i < dp.count; i++) { const x = dp.getX(i), z = dp.getZ(i), y = dp.getY(i), a = Math.atan2(z, x), k = 1 + Math.sin(a * 11 + y * 3) * 0.035 * (1 - y); dp.setX(i, x * k); dp.setZ(i, z * k); }
@@ -60,6 +63,26 @@ export function makeHasshaku(o = {}) {
     }
   };
   return { root, character: c, hat, dress, haze };
+}
+
+// one mesh: a curtain of strips around the head (local to the head bone), open a hand's width in front; the strips differ in length and fall a little apart
+function longHair() {
+  const P = [], N = [], I = [], col = [], rows = 9, c = new THREE.Color();
+  const rnd = ((s) => () => { s = (s * 16807) % 2147483647; return s / 2147483647; })(77);
+  const strips = 46;
+  for (let i = 0; i < strips; i++) {
+    const a = (i / strips) * Math.PI * 2 + rnd() * 0.05, front = Math.cos(a);            // 0 = straight ahead (+z)
+    if (Math.abs(Math.atan2(Math.sin(a - 0.22), Math.cos(a - 0.22))) < 0.2) continue;       // the gap she looks through, not in the middle
+    const len = front > 0.35 ? 0.4 + rnd() * 0.14 : 0.56 + rnd() * 0.2, w = 0.017 + rnd() * 0.007, sway = (rnd() - 0.5) * 0.05, base = P.length / 3;
+    for (let r = 0; r <= rows; r++) {
+      const k = r / rows, y = 0.07 - k * len, rad = 0.104 + Math.sin(Math.min(1, k * 1.6) * Math.PI / 2) * 0.026 + (y < -0.17 ? 0.02 : 0), aa = a + sway * k * 1.5, ww = w * (1 - k * k * 0.55);
+      const fx = Math.sin(aa), fz = Math.cos(aa), sx = 0.95 + (y < -0.17 ? 0.22 : 0);
+      for (const s of [-1, 1]) { P.push(fx * rad * sx + fz * ww * s, y, fz * rad * 1.02 - fx * ww * s); N.push(fx, 0.1, fz); c.setHex(0x060707).multiplyScalar(0.7 + rnd() * 0.9); col.push(c.r, c.g, c.b); }
+      if (r < rows) { const b = base + r * 2; I.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); }
+    }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(I);
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide })); m.name = 'hair'; return m;
 }
 
 let hazeTex = null;

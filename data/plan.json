@@ -179,6 +179,30 @@
    "floorTex": "gravel",
    "edge": "none",
    "edgeReason": "js/ext/village.js draws what closes it: an old stone wall, hedges or the empty houses' board fences, with cedars behind"
+  },
+  {
+   "id": "O_SAWA",
+   "name": "裏の沢",
+   "x": -26,
+   "z": -24,
+   "w": 7,
+   "d": 22,
+   "kind": "outdoor",
+   "floorTex": "moss",
+   "edge": "none",
+   "edgeReason": "js/ext/village.js draws what closes it: an old stone wall, hedges or the empty houses' board fences, with cedars behind"
+  },
+  {
+   "id": "O_SHOPBACK",
+   "name": "商店の裏",
+   "x": -19,
+   "z": -24,
+   "w": 15,
+   "d": 6,
+   "kind": "outdoor",
+   "floorTex": "soil",
+   "edge": "none",
+   "edgeReason": "js/ext/village.js draws what closes it: an old stone wall, hedges or the empty houses' board fences, with cedars behind"
   }
  ],
  "doors": [
@@ -360,6 +384,37 @@
    "width": 6.2,
    "label": "農道の車止め",
    "hint": "車止めには、錠と三つの回し金が掛かっている。手前の左の箱で開ける。"
+  },
+  {
+   "id": "G_BACK_SAWA",
+   "a": "O_BACK",
+   "b": "O_SAWA",
+   "x": -23,
+   "z": -2,
+   "width": 4.6,
+   "open": true,
+   "unlock": "dawn",
+   "hint": "裏の沢には、今は用がない。"
+  },
+  {
+   "id": "G_SAWA_SHOPBACK",
+   "a": "O_SAWA",
+   "b": "O_SHOPBACK",
+   "x": -19,
+   "z": -21,
+   "width": 4.4,
+   "open": true
+  },
+  {
+   "id": "G_SHOPBACK_ROAD",
+   "a": "O_SHOPBACK",
+   "b": "O_ROAD",
+   "x": -4,
+   "z": -22.7,
+   "width": 1.7,
+   "open": true,
+   "unlock": "dawn",
+   "hint": "商店の裏へ回る細い道。今は用がない。"
   }
  ],
  "stations": [
@@ -446,6 +501,13 @@
    "x": 2.0,
    "z": -33.5,
    "label": "迎えの車"
+  },
+  {
+   "id": "S_CHEST",
+   "room": "NANDO",
+   "x": -12.75,
+   "z": 6.2,
+   "label": "長持"
   }
  ],
  "hides": [
@@ -511,6 +573,20 @@
    "x": -12.0,
    "z": 26.7,
    "label": "空き家の門の陰"
+  },
+  {
+   "id": "H_SAWAHUT",
+   "room": "O_SAWA",
+   "x": -19.95,
+   "z": -8.0,
+   "label": "沢の水番小屋"
+  },
+  {
+   "id": "H_CRATES",
+   "room": "O_SHOPBACK",
+   "x": -12.0,
+   "z": -18.9,
+   "label": "商店の裏の物置"
   }
  ],
  "routes": [

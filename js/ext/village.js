@@ -27,6 +27,23 @@ const M = {
   hidden: new THREE.MeshBasicMaterial({ visible: false }),
 };
 
+// a sheet of an old local paper: a masthead, headlines, columns of vertical print too small to read, one grey picture
+function newsTexture() {
+  const c = document.createElement('canvas'); c.width = 768; c.height = 560; const g = c.getContext('2d'); let sd = 41; const R = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+  const F = '"Yu Mincho","Hiragino Mincho ProN","Noto Serif CJK JP",serif', word = [...'昨日町内農協水田道路工事役場会議組合山林雨量収穫祭礼小学校橋夏期予定住民午後三時によると、のはがをでした。'];
+  g.fillStyle = '#b9ae90'; g.fillRect(0, 0, 768, 560);
+  for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(112,84,44,${0.03 + R() * 0.05})`; g.beginPath(); g.arc(R() * 768, R() * 560, 30 + R() * 90, 0, 7); g.fill(); }
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#37322a';
+  const col = (x, y, size, str, w = 500) => { g.font = `${w} ${size}px ${F}`; [...str].forEach((ch, i) => g.fillText(ch, x, y + i * size * 1.04)); };
+  g.strokeStyle = '#37322a'; g.lineWidth = 2; g.strokeRect(700, 14, 54, 250); col(727, 44, 40, '村の便り', 700);
+  for (let b = 0; b < 4; b++) { const y0 = 16 + b * 136; g.fillRect(14, y0 + 130, 740, 1);
+    for (let x = b < 2 ? 684 : 748; x > 18; x -= 11) { if (b === 0 && x < 420 && x > 250) continue; if (b === 2 && x < 250 && x > 60) continue; let t = ''; const n = R() < 0.14 ? 6 : 13; for (let i = 0; i < n; i++) t += word[(R() * word.length) | 0]; col(x, y0 + 6, 9, t); } }
+  g.fillStyle = '#b9ae90'; g.fillRect(560, 12, 62, 262); g.fillStyle = '#2c2821'; col(590, 34, 34, '県道の補修続く', 700);
+  g.fillStyle = '#7d7767'; g.fillRect(256, 20, 160, 112); g.fillStyle = '#5b564a'; g.beginPath(); g.moveTo(256, 132); g.lineTo(256, 92); g.lineTo(310, 58); g.lineTo(356, 88); g.lineTo(416, 62); g.lineTo(416, 132); g.fill();
+  g.fillStyle = '#8a8371'; g.fillRect(66, 292, 180, 118); g.fillStyle = '#4d483d'; for (let i = 0; i < 9; i++) g.fillRect(80 + i * 18, 330 + (i % 3) * 6, 9, 66);
+  g.strokeStyle = 'rgba(60,50,34,.28)'; g.beginPath(); g.moveTo(384, 0); g.lineTo(386, 560); g.moveTo(0, 282); g.lineTo(768, 279); g.stroke();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
 export function canvasTexture(lines, o = {}) {
   const w = o.w || 512, h = o.h || 256, c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d');
@@ -346,17 +363,22 @@ export function dressVillage(ctx) {
     box(3.0, 0.1, 0.12, M.beam, 0, 0.9, 0, g); box(3.0, 0.1, 0.12, M.beam, 0, 2.3, 0, g);
     for (let i = 0; i <= 6; i++) box(0.05, 1.4, 0.06, M.beam, -1.45 + i * 0.483, 1.6, 0.01, g);
     for (let j = 0; j < 3; j++) box(2.9, 0.04, 0.06, M.beam, 0, 1.25 + j * 0.35, 0.01, g);
-    const glass = box(2.9, 1.4, 0.01, new THREE.MeshStandardMaterial({ color: 0x9fb6b2, transparent: true, opacity: 0.25, roughness: 0.1 }), 0, 1.6, -0.02, g); glass.castShadow = false;
-    const ptex = canvasTexture(['村の便り', '道路補修のお知らせ', '北の木戸は日没で閉鎖', '次回の集会は公民館'], { w: 512, h: 384, bg: '#d9d0b4', fg: '#3a342a', head: true });
+    const glass = box(2.9, 1.4, 0.01, new THREE.MeshStandardMaterial({ color: 0x0b1212, roughness: 0.18 }), 0, 1.6, 0.012, g);   // black glass: nothing of the outside can be made out (it showed the plaster behind it until 1.7.0)
+    glass.castShadow = false;
+    const ptex = newsTexture();
     const papers = new THREE.Group(); papers.visible = false; g.add(papers);
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { const s = new THREE.Mesh(new THREE.PlaneGeometry(0.98, 0.72), new THREE.MeshStandardMaterial({ map: ptex, roughness: 1 })); s.position.set(-0.98 + i * 0.98, 1.25 + j * 0.7, 0.05); s.rotation.z = (rnd() - 0.5) * 0.04; papers.add(s); }
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { const s = new THREE.Mesh(new THREE.PlaneGeometry(0.98, 0.72), new THREE.MeshStandardMaterial({ map: ptex, roughness: 1, side: THREE.DoubleSide })); s.position.set(-0.98 + i * 0.98, 1.25 + j * 0.7, 0.05); s.rotation.z = (rnd() - 0.5) * 0.07; papers.add(s); }
     api.parts.windowPapers = papers;
-    // a shadow behind the glass (a tall figure with a hat) for the night
+    // the night (1.7.0): two sheets can come loose; story.js swings them (0 = pressed flat, 1 = hanging by the lower edge, the dark glass showing)
+    const sheets = papers.children; for (const i of [1, 5]) sheets[i].userData.home = sheets[i].position.clone();
+    api.parts.peel = (n, k) => { const m = sheets[n ? 5 : 1], h = m.userData.home; m.rotation.x = k * 2.2; m.position.set(h.x, h.y - k * 0.5, h.z + k * 0.2); };
+    api.parts.peelAt = [{ x: -8.5, y: 1.95 }, { x: -7.52, y: 1.95 }];
+    // the shadow of a tall figure with a hat, thrown on the newspaper from outside (it stood behind the sheets, unseen, until 1.7.0)
     const sh = new THREE.Group(); sh.visible = false; g.add(sh);
     const shm = new THREE.MeshBasicMaterial({ color: 0x050707, transparent: true, opacity: 0.0, depthWrite: false });
-    const body = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 1.6), shm); body.position.set(-0.3, 1.2, -0.12); sh.add(body);
-    const brim = new THREE.Mesh(new THREE.CircleGeometry(0.42, 20), shm); brim.scale.y = 0.18; brim.position.set(-0.3, 2.18, -0.12); sh.add(brim);
-    const headm = new THREE.Mesh(new THREE.CircleGeometry(0.15, 16), shm); headm.position.set(-0.3, 2.05, -0.12); sh.add(headm);
+    const body = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 1.15), shm); body.position.set(-0.3, 1.47, 0.085); sh.add(body);
+    const brim = new THREE.Mesh(new THREE.CircleGeometry(0.42, 20), shm); brim.scale.y = 0.18; brim.position.set(-0.3, 2.2, 0.086); sh.add(brim);
+    const headm = new THREE.Mesh(new THREE.CircleGeometry(0.15, 16), shm); headm.position.set(-0.3, 2.07, 0.087); sh.add(headm);
     api.parts.windowShadow = { group: sh, mat: shm };
   }
   // the talisman on the inside of the fusuma (shown from L3)
@@ -412,6 +434,62 @@ export function dressVillage(ctx) {
   { const t = table(1.2, 0.6, 0.76, 0x5a4330); at(t, -17.0, 0, 7.0); addCol(-17.6, 6.7, -16.4, 7.3, 0, 0.8, { low: true }); }
   { const t = table(1.5, 0.6, 0.76, 0x4e3b2a); at(t, -18.4, 0, 9.5); addCol(-19.15, 9.2, -17.65, 9.8, 0, 0.8, { low: true }); }   // the photo and the old record side by side (the record floated 1 m in front of it until 2026-11-03)
   { const g = new THREE.Group(); for (let i = 0; i < 3; i++) box(0.6, 0.45, 0.5, M.straw, (i - 1) * 0.7, 0.22, 0, g); at(g, -14.2, 0, 9.9); addCol(-15.3, 9.6, -13.2, 10.2, 0, 0.5, { low: true }); }
+
+  // the long chest (長持) against the east wall: T_KEEP, one thing out of it goes with you. story.js opens the lid (api.parts.chest.lid)
+  { const g = new THREE.Group(); at(g, -12.62, 0, 6.2); const iron = mat(0x2c2a26, { metalness: 0.5, roughness: 0.55 });
+    box(0.72, 0.5, 1.5, M.wood, 0, 0.31, 0, g); box(0.76, 0.06, 1.54, M.darkWood, 0, 0.03, 0, g);
+    for (const z of [-0.62, 0, 0.62]) box(0.735, 0.52, 0.05, iron, 0, 0.31, z, g);
+    const inside = box(0.62, 0.02, 1.4, M.cloth, 0, 0.565, 0, g); void inside;
+    const hinge = new THREE.Group(); hinge.position.set(0.36, 0.57, 0); g.add(hinge);
+    box(0.78, 0.09, 1.56, M.wood, -0.38, 0.05, 0, hinge); for (const z of [-0.62, 0.62]) box(0.79, 0.1, 0.05, iron, -0.38, 0.05, z, hinge);
+    box(0.03, 0.12, 0.14, iron, -0.78, 0.0, 0, hinge);
+    // what lies in it: the bell, the charm bag, the watch
+    const lay = { bell: new THREE.Group(), salt: new THREE.Group(), watch: new THREE.Group() };
+    { const b = new THREE.Mesh(new THREE.SphereGeometry(0.055, 14, 10), M.brass); b.position.y = 0.055; lay.bell.add(b); const r = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.006, 6, 14), iron); r.position.y = 0.13; lay.bell.add(r); box(0.09, 0.012, 0.115, iron, 0, 0.045, 0, lay.bell); }
+    { box(0.1, 0.035, 0.13, M.red, 0, 0.02, 0, lay.salt); box(0.04, 0.02, 0.05, M.paper, 0, 0.035, -0.075, lay.salt); }
+    { const d = cyl(0.032, 0.032, 0.012, mat(0xe8e2d0, { roughness: 0.4 }), 0, 0.02, 0, 20, lay.watch); void d; const rim = new THREE.Mesh(new THREE.TorusGeometry(0.033, 0.005, 6, 20), M.brass); rim.rotation.x = Math.PI / 2; rim.position.y = 0.024; lay.watch.add(rim); for (const z of [-0.08, 0.08]) box(0.026, 0.008, 0.1, M.beam, 0, 0.014, z, lay.watch); }
+    [['bell', -0.42], ['salt', 0], ['watch', 0.42]].forEach(([k, z]) => { lay[k].position.set(-0.04, 0.575, z); lay[k].scale.setScalar(1.5); g.add(lay[k]); });
+    const inBox = new THREE.Group(); inBox.visible = false; for (const q of Object.values(lay)) inBox.add(q); g.add(inBox);   // under the closed lid nothing sticks out
+    api.parts.chest = { lid: hinge, lay, inBox, k: 0, want: 0 };
+    addCol(-13.0, 5.42, -12.2, 6.98, 0, 0.66, { low: true }); }
+
+  // ---------------------------------------------------------------- 裏の沢 (1.7.0): the second way to the gate. A stream along the west, the path on its east
+  // bank, reeds on the far side with an opening that leads nowhere, the fallen jizo of the west, a watchman's hut; then the yard behind the shop
+  {
+    const x0 = -24.7, x1 = -22.5, z0 = -24.6, z1 = -2.3;
+    const bed = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0 + 0.5, z1 - z0), mat(0x2a2d26)); bed.rotation.x = -Math.PI / 2; bed.position.set((x0 + x1) / 2, 0.012, (z0 + z1) / 2); G.add(bed);
+    const c = document.createElement('canvas'); c.width = 128; c.height = 256; const g2 = c.getContext('2d'); g2.fillStyle = '#42585a'; g2.fillRect(0, 0, 128, 256);
+    for (let i = 0; i < 150; i++) { const y = rnd() * 256, x = rnd() * 128, l = 10 + rnd() * 34; g2.strokeStyle = rnd() < 0.5 ? `rgba(206,224,220,${0.1 + rnd() * 0.25})` : `rgba(18,30,32,${0.15 + rnd() * 0.3})`; g2.lineWidth = 1 + rnd() * 2; for (const dy of [-256, 0, 256]) { g2.beginPath(); g2.moveTo(x, y + dy); g2.quadraticCurveTo(x + (rnd() - 0.5) * 10, y + dy + l / 2, x, y + dy + l); g2.stroke(); } }
+    const wt = new THREE.CanvasTexture(c); wt.colorSpace = THREE.SRGBColorSpace; wt.wrapS = wt.wrapT = THREE.RepeatWrapping; wt.repeat.set(1, 6); wt.anisotropy = 4;
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshStandardMaterial({ map: wt, roughness: 0.22, metalness: 0.1 })); water.rotation.x = -Math.PI / 2; water.position.set((x0 + x1) / 2, 0.035, (z0 + z1) / 2); water.receiveShadow = true; G.add(water);
+    api.stream = { x0, x1, z0, z1, flow: (t) => { wt.offset.y = (t * 0.16) % 1; } };
+    { const st = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 7, 5), M.stone, 46), m = new THREE.Matrix4();   // the stones along both banks
+      for (let i = 0; i < 46; i++) { const r = 0.16 + rnd() * 0.24; m.compose(V3((i % 2 ? x0 : x1) + (rnd() - 0.5) * 0.4, r * 0.2, z0 + 0.6 + (i / 46) * (z1 - z0 - 1)), new THREE.Quaternion(), V3(r, r * 0.55, r * 1.2)); st.setMatrixAt(i, m); }
+      G.add(st); }
+    // reeds: thick along the far bank, thin and parted between z -15.2 and -12.2 (the opening the voice calls from), a few on the near bank
+    const blade = new THREE.ConeGeometry(0.022, 1, 4); blade.translate(0, 0.5, 0); const pts = [];
+    for (let i = 0; i < 900; i++) { const z = z0 + 0.4 + rnd() * (z1 - z0 - 0.6), gap = z > -15.0 && z < -12.4; if (gap && rnd() < 0.93) continue; pts.push([-24.95 - rnd() * 0.85, z, 1.6 + rnd() * 0.9]); }
+    for (let i = 0; i < 120; i++) pts.push([-22.35 + rnd() * 0.25, z0 + 0.4 + rnd() * (z1 - z0 - 0.6), 0.5 + rnd() * 0.4]);
+    const reed = new THREE.InstancedMesh(blade, mat(0x6d7a48), pts.length), m4 = new THREE.Matrix4(); api.parts.reeds = reed;
+    pts.forEach(([x, z, h], i) => { m4.compose(V3(x, 0, z), new THREE.Quaternion().setFromEuler(new THREE.Euler((rnd() - 0.5) * 0.22, rnd() * 3, (rnd() - 0.5) * 0.22)), V3(1, h, 1)); reed.setMatrixAt(i, m4); }); G.add(reed);
+    addCol(-26, z0, -24.95, -15.1, 0, 1.9); addCol(-26, -12.3, -24.95, z1, 0, 1.9);   // the reeds are too thick to walk into, but for the opening
+    // the jizo of the west: on its face by the water until someone sets it up (story.js: api.parts.westJizo.set(0..1))
+    { const j = jizo(-21.55, -17.6, 1.0, -Math.PI / 2), k0 = { x: j.position.x, y: j.position.y }; j.userData.fallen = true;
+      const shoe = new THREE.Group(); box(0.085, 0.05, 0.2, M.red, 0, 0.03, 0, shoe); box(0.09, 0.018, 0.21, M.paper, 0, 0.009, 0, shoe); box(0.07, 0.03, 0.08, M.paper, 0, 0.06, -0.05, shoe); at(shoe, -21.1, 0.02, -17.05, 0.7); shoe.visible = false;
+      api.parts.westJizo = { group: j, shoe, set: (k) => { j.rotation.z = (1 - k) * 1.42; j.position.y = k0.y + (1 - k) * 0.22; shoe.visible = k > 0.9; } }; api.parts.westJizo.set(0); }
+    // the stake with the faded red strings (TH_REEDSHOE)
+    cyl(0.06, 0.07, 1.1, M.darkWood, -20.0, 0.55, -14.2, 7); for (let i = 0; i < 6; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.008, 5, 12), M.red); t.rotation.x = Math.PI / 2 + (rnd() - 0.5) * 0.3; t.position.set(-20.0, 0.62 + i * 0.07, -14.2); G.add(t); box(0.012, 0.16, 0.006, M.red, -20.0 + 0.075, 0.56 + i * 0.07, -14.2 + (rnd() - 0.5) * 0.08); }
+    hut(-19.75, -8.0, 2.0, 1.15, -Math.PI / 2);   // H_SAWAHUT: open to the path (west)
+    // behind the shop: a store shed (H_CRATES), empty crates and bottles, a water butt
+    hut(-12.0, -18.75, 2.2, 1.2, Math.PI);
+    for (const [x, z, n] of [[-9.2, -18.5, 3], [-8.5, -18.5, 2], [-15.8, -18.6, 2]]) { for (let i = 0; i < n; i++) box(0.6, 0.34, 0.45, i % 2 ? M.wood : mat(0x8a3a2a), x, 0.17 + i * 0.35, z); addCol(x - 0.32, z - 0.25, x + 0.32, z + 0.25, 0, n * 0.35); }
+    cyl(0.4, 0.36, 0.85, M.darkWood, -17.6, 0.42, -18.7, 14); addCol(-18.0, -19.1, -17.2, -18.3, 0, 0.85);
+    // stepping path on the near bank and across the yard
+    for (let i = 0; i < 16; i++) { const t = i / 15, z = -3 - t * 18.5; const s0 = cyl(0.3 + rnd() * 0.08, 0.3, 0.05, M.stone, -21.1 + Math.sin(i * 1.3) * 0.22, 0.02, z, 9); s0.castShadow = false; }
+    for (let i = 0; i < 13; i++) { const t = i / 12, s0 = cyl(0.3, 0.3, 0.05, M.stone, -19 + t * 14.4, 0.02, -21.4 - t * 1.2 + Math.sin(i) * 0.2, 9); s0.castShadow = false; }
+  }
+  // the dish for an offering in front of the memorial stone (hk-stone); the sweet appears on it
+  { const g = new THREE.Group(); at(g, 7.95, 0, -8.75); box(0.5, 0.16, 0.34, M.stone, 0, 0.08, 0, g); cyl(0.12, 0.09, 0.03, M.plate, 0, 0.18, 0, 16, g); const sweet = new THREE.Group(); const b = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), M.red); b.position.y = 0.22; sweet.add(b); for (const s0 of [-1, 1]) { const w = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.04, 6), M.paper); w.rotation.z = s0 * Math.PI / 2; w.position.set(s0 * 0.045, 0.22, 0); sweet.add(w); } sweet.visible = false; g.add(sweet); api.parts.sweet = sweet; }
 
   // ---------------------------------------------------------------- the shed in the back garden (a hiding place)
   { const g = hut(-24.2, 23.4, 3.6, 3.0, Math.PI / 2); for (let i = 0; i < 4; i++) box(0.9, 0.3, 0.3, M.wood, 0.0, 0.15 + i * 0.3, -1.1, g); addCol(-26, 21.6, -25.8, 25.2); }
@@ -554,7 +632,7 @@ export function dressVillage(ctx) {
         const arrow = box(0.025, 0.11, 0.012, M.beam, 0, 0.035, 0.02, d); void arrow;
         dials.push(d);
       }
-      const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.12), new THREE.MeshStandardMaterial({ map: canvasTexture(['東　南　北'], { w: 512, h: 88, bg: '#2a2622', fg: '#e8dcc0', size: 50 }), roughness: 0.9 }));
+      const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.12), new THREE.MeshStandardMaterial({ map: canvasTexture(['朝日　正午　地蔵'], { w: 512, h: 88, bg: '#2a2622', fg: '#e8dcc0', size: 50 }), roughness: 0.9 }));
       tag.position.set(0, 1.07, 0.082); bx0.add(tag);
       const glow = new THREE.PointLight(0xffd8a0, 2.2, 3.2, 1.6); glow.position.set(0, 1.7, 0.5); bx0.add(glow);
       api.parts.gateDials = dials; }
@@ -562,7 +640,7 @@ export function dressVillage(ctx) {
     { const L = new THREE.Group(); at(L, 0.5, 0, -24); api.parts.gateLock = L; const iron = mat(0x3a3c3a, { metalness: 0.6, roughness: 0.45 });
       for (let i = 0; i < 5; i++) { const lk = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.009, 6, 10), iron); lk.position.set(-0.14 + i * 0.07, 1.0, 0.06); lk.rotation.y = i % 2 ? Math.PI / 2 : 0; L.add(lk); }
       box(0.13, 0.15, 0.05, M.brass, 0, 0.89, 0.07, L); const sh = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.009, 6, 12, Math.PI), iron); sh.position.set(0, 0.965, 0.07); L.add(sh); }
-    const notice = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.56), new THREE.MeshStandardMaterial({ map: canvasTexture(['三つの回し金', '朝日・正午・地蔵', '東・南・北'], { w: 256, h: 340, bg: '#ddd3b6', fg: '#2e2820', head: true }), roughness: 1 }));
+    const notice = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.56), new THREE.MeshStandardMaterial({ map: canvasTexture(['三つの回し金', '朝日の昇る方', '正午に日のある方', '北の地蔵の方'], { w: 256, h: 340, bg: '#ddd3b6', fg: '#2e2820', head: true }), roughness: 1 }));
     notice.position.set(-3.3 + 0.5, 1.5, -23.82); G.add(notice);
   }
   // the far road beyond the wall: a plain bar closes it until the ride (the plan's wall still keeps the player in; the bar shows why), story.js takes it away in L5
@@ -607,11 +685,11 @@ export function dressVillage(ctx) {
 
   // ---------------------------------------------------------------- people (standard characters)
   const person = (o, x, z, ry) => { const c = makeCharacter({ blob: true, ...o }); c.root.traverse((m) => { if (m.isMesh && m.name !== 'blob') m.castShadow = true; }); at(c.root, x, 0, z, ry); c.set('idle'); return c; };
-  api.people.grandpa = person({ old: true, coat: 0x4c4a40, trousers: 0x3a3a36, shirt: 0xd8d4c4, hair: 0xb8b4a8, hairStyle: 'short', build: -0.3, outfit: 'shirt' }, -6.4, 16.6, -Math.PI / 2);
-  api.people.k = person({ female: true, coat: 0x2f3438, skirt: 0x3a3a3e, shirt: 0xe0ddd2, hair: 0x2a2624, hairStyle: 'bob', build: -0.2, old: true }, -10.6, 15.0, Math.PI / 2);
+  api.people.grandpa = person({ old: true, coat: 0x4c4a40, trousers: 0x3a3a36, shirt: 0xd8d4c4, skin: 0xb98d6c, hair: 0x6f6b64, glasses: 0x2a2622, hairStyle: 'short', build: -0.3 }, -6.4, 16.6, -Math.PI / 2);
+  api.people.k = person({ female: true, coat: 0x2f3438, trousers: 0x24262a, skin: 0xc09a7e, shirt: 0xe0ddd2, hair: 0x2a2624, hairStyle: 'bob', build: -0.2, old: true }, -10.6, 15.0, Math.PI / 2);
   api.people.k.root.visible = false;
   api.people.lady = person({ female: true, old: true, coat: 0x6a5a48, shirt: 0xd8cdb0, skirt: 0x4a4038, hair: 0x5a5450, hairStyle: 'bob', build: 0.4 }, -17.2, -13.5, Math.PI / 2);
-  api.people.driver = person({ female: true, coat: 0x2f3438, shirt: 0xe0ddd2, skirt: 0x3a3a3e, hair: 0x2a2624, hairStyle: 'bob', old: true, detail: 1 }, 0.05, -35.2, 0);
+  api.people.driver = person({ female: true, coat: 0x2f3438, shirt: 0xe0ddd2, trousers: 0x24262a, skin: 0xc09a7e, hair: 0x2a2624, hairStyle: 'bob', old: true, detail: 1 }, 0.05, -35.2, 0);
   api.people.driver.set('sit'); api.people.driver.root.position.y = 0.25; api.people.driver.root.visible = false;
   addCol(-6.75, 16.25, -6.05, 16.95, 0, 1.7).tag = 'grandpa';
   api.updatePeople = (dt, cam) => { for (const p of Object.values(api.people)) if (p.root.visible) { const d = p.root.position.distanceTo(cam.position); if (d < 6 && p !== api.people.driver) p.lookAt(cam); else p.lookAt(null); p.update(dt); } };

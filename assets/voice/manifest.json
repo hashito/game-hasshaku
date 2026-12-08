@@ -4,335 +4,468 @@
   "index": 2,
   "who": "祖父",
   "preset": null,
-  "sec": 15.84
+  "sec": 15.17
+ },
+ "v-opening-3": {
+  "key": "opening",
+  "index": 3,
+  "who": "祖父",
+  "preset": null,
+  "sec": 11.66
  },
  "v-opening-4": {
   "key": "opening",
   "index": 4,
   "who": "祖父",
   "preset": null,
-  "sec": 15.5
+  "sec": 2.93
  },
  "v-shop-0": {
   "key": "shop",
   "index": 0,
   "who": "店のおばさん",
   "preset": null,
-  "sec": 7.45
+  "sec": 7.19
  },
  "v-shop-2": {
   "key": "shop",
   "index": 2,
   "who": "店のおばさん",
   "preset": null,
-  "sec": 11.93
+  "sec": 8.33
  },
  "v-shop-4": {
   "key": "shop",
   "index": 4,
   "who": "店のおばさん",
   "preset": null,
-  "sec": 6.38
+  "sec": 4.9
+ },
+ "v-shop-5": {
+  "key": "shop",
+  "index": 5,
+  "who": "店のおばさん",
+  "preset": null,
+  "sec": 9.79
  },
  "v-report-0": {
   "key": "report",
   "index": 0,
   "who": "祖父",
   "preset": null,
-  "sec": 5.48
+  "sec": 4.54
  },
  "v-report-2": {
   "key": "report",
   "index": 2,
   "who": "祖父",
   "preset": null,
-  "sec": 6.41
+  "sec": 1.81
  },
  "v-report-4": {
   "key": "report",
   "index": 4,
   "who": "祖父",
   "preset": null,
-  "sec": 14.05
- },
- "v-report-6": {
-  "key": "report",
-  "index": 6,
-  "who": "祖父",
-  "preset": null,
-  "sec": 7.36
+  "sec": 11.06
  },
  "v-k-arrive-0": {
   "key": "k_arrive",
   "index": 0,
   "who": "祖父",
   "preset": null,
-  "sec": 1.03
+  "sec": 0.84
  },
  "v-k-arrive-1": {
   "key": "k_arrive",
   "index": 1,
   "who": "Ｋさん",
   "preset": null,
-  "sec": 6.67
+  "sec": 4.85
  },
  "v-k-arrive-2": {
   "key": "k_arrive",
   "index": 2,
   "who": "祖父",
   "preset": null,
-  "sec": 7.43
+  "sec": 4.83
  },
  "v-k-arrive-3": {
   "key": "k_arrive",
   "index": 3,
   "who": "Ｋさん",
   "preset": null,
-  "sec": 7.64
+  "sec": 4.98
  },
  "v-k-arrive-5": {
   "key": "k_arrive",
   "index": 5,
   "who": "Ｋさん",
   "preset": null,
-  "sec": 13.85
+  "sec": 7.73
  },
  "v-report-after-0": {
   "key": "report_after",
   "index": 0,
   "who": "祖父",
   "preset": null,
-  "sec": 10.77
+  "sec": 13.03
  },
  "v-report-after-1": {
   "key": "report_after",
   "index": 1,
   "who": "祖父",
   "preset": null,
-  "sec": 11.75
+  "sec": 14.4
  },
  "v-report-after-3": {
   "key": "report_after",
   "index": 3,
   "who": "祖父",
   "preset": null,
-  "sec": 11.03
- },
- "v-report-after-5": {
-  "key": "report_after",
-  "index": 5,
-  "who": "祖父",
-  "preset": null,
-  "sec": 7.24
+  "sec": 10.01
  },
  "v-prepared-1": {
   "key": "prepared",
   "index": 1,
   "who": "Ｋさん",
   "preset": "wall",
-  "sec": 11.03
+  "sec": 10.04
  },
  "v-prepared-2": {
   "key": "prepared",
   "index": 2,
-  "who": "Ｋさん",
+  "who": "祖父",
   "preset": "wall",
-  "sec": 9.66
+  "sec": 5.62
  },
  "v-prepared-3": {
   "key": "prepared",
   "index": 3,
   "who": "Ｋさん",
   "preset": "wall",
-  "sec": 17.55
+  "sec": 9.42
  },
  "v-prepared-4": {
   "key": "prepared",
   "index": 4,
-  "who": "祖父",
+  "who": "Ｋさん",
   "preset": "wall",
-  "sec": 10.85
+  "sec": 7.97
  },
  "v-night-0": {
   "key": "night",
   "index": 0,
   "who": "戸の向こう",
   "preset": "wall",
-  "sec": 2.78
+  "sec": 2.59
  },
  "v-night-2": {
   "key": "night",
   "index": 2,
   "who": "Ｋさんの声",
   "preset": "wall",
-  "sec": 6.11
+  "sec": 5.92
  },
- "v-night-4": {
+ "v-night-5": {
   "key": "night",
-  "index": 4,
+  "index": 5,
   "who": "戸の向こう",
   "preset": "wall",
-  "sec": 3.35
+  "sec": 3.08
  },
  "v-night-6": {
   "key": "night",
   "index": 6,
   "who": "窓の外",
   "preset": "wall",
-  "sec": 2.98
- },
- "v-night-8": {
-  "key": "night",
-  "index": 8,
-  "who": "戸の向こう",
-  "preset": "wall",
-  "sec": 2.28
+  "sec": 2.66
  },
  "v-night-9": {
   "key": "night",
   "index": 9,
+  "who": "戸の向こう",
+  "preset": "wall",
+  "sec": 2.02
+ },
+ "v-night-10": {
+  "key": "night",
+  "index": 10,
   "who": "Ｋさんの声",
   "preset": "wall",
-  "sec": 6.72
+  "sec": 6.46
  },
  "v-dawn-0": {
   "key": "dawn",
   "index": 0,
   "who": "Ｋさん",
   "preset": "wall",
-  "sec": 6.53
+  "sec": 6.72
  },
- "v-gate-opened-1": {
+ "v-gate-opened-0": {
   "key": "gate_opened",
-  "index": 1,
+  "index": 0,
   "who": "Ｋさん",
   "preset": null,
-  "sec": 4.82
+  "sec": 4.93
  },
  "v-boarded-0": {
   "key": "boarded",
   "index": 0,
   "who": "Ｋさん",
   "preset": null,
-  "sec": 4.04
+  "sec": 9.67
  },
  "v-boarded-2": {
   "key": "boarded",
   "index": 2,
   "who": "Ｋさん",
   "preset": null,
-  "sec": 10.05
+  "sec": 5.87
  },
  "v-boarded-3": {
   "key": "boarded",
   "index": 3,
   "who": "Ｋさん",
   "preset": null,
-  "sec": 7.13
+  "sec": 7.36
  },
  "v-ride-0": {
   "key": "ride",
   "index": 0,
   "who": "窓の外",
   "preset": "wall",
-  "sec": 2.98
- },
- "v-ride-1": {
-  "key": "ride",
-  "index": 1,
-  "who": "窓の外",
-  "preset": "wall",
-  "sec": 4.48
+  "sec": 2.66
  },
  "v-ride-2": {
   "key": "ride",
   "index": 2,
   "who": "Ｋさん",
   "preset": null,
-  "sec": 5.12
+  "sec": 3.86
+ },
+ "v-ride-3": {
+  "key": "ride",
+  "index": 3,
+  "who": "窓の外",
+  "preset": "wall",
+  "sec": 4.29
  },
  "v-ride-5": {
   "key": "ride",
   "index": 5,
   "who": "Ｋさん",
   "preset": null,
-  "sec": 3.19
+  "sec": 4.36
  },
- "v-ride-7": {
+ "v-ride-8": {
   "key": "ride",
-  "index": 7,
+  "index": 8,
   "who": "Ｋさん",
   "preset": null,
-  "sec": 5.91
+  "sec": 4.96
  },
  "v-morning-1": {
   "key": "morning",
   "index": 1,
   "who": "祖父",
   "preset": null,
-  "sec": 4.15
+  "sec": 3.65
  },
  "v-morning-2": {
   "key": "morning",
   "index": 2,
   "who": "Ｋさん",
   "preset": null,
-  "sec": 13.53
+  "sec": 13
  },
  "v-morning-3": {
   "key": "morning",
   "index": 3,
-  "who": "Ｋさん",
+  "who": "祖父",
   "preset": null,
-  "sec": 19.03
+  "sec": 11.32
  },
  "v-morning-4": {
   "key": "morning",
   "index": 4,
-  "who": "祖父",
-  "preset": null,
-  "sec": 22.03
- },
- "v-morning-5": {
-  "key": "morning",
-  "index": 5,
   "who": "Ｋさん",
   "preset": null,
-  "sec": 13.9
- },
- "v-morning-6": {
-  "key": "morning",
-  "index": 6,
-  "who": "祖父",
-  "preset": null,
-  "sec": 14.83
+  "sec": 8.25
  },
  "v-escort-0": {
   "key": "escort",
   "index": 0,
   "who": "Ｋさん",
   "preset": null,
-  "sec": 5.34
+  "sec": 5.15
  },
  "v-escort-1": {
   "key": "escort",
   "index": 1,
   "who": "Ｋさん",
   "preset": null,
-  "sec": 4.59
+  "sec": 4.41
  },
  "v-escort-2": {
   "key": "escort",
   "index": 2,
   "who": "Ｋさん",
   "preset": null,
-  "sec": 4.64
+  "sec": 5.35
+ },
+ "v-ask-gp-what-0": {
+  "key": "ask_gp_what",
+  "index": 0,
+  "who": "祖父",
+  "preset": null,
+  "sec": 4.54
+ },
+ "v-ask-gp-what-2": {
+  "key": "ask_gp_what",
+  "index": 2,
+  "who": "祖父",
+  "preset": null,
+  "sec": 5.64
+ },
+ "v-ask-gp-one-0": {
+  "key": "ask_gp_one",
+  "index": 0,
+  "who": "祖父",
+  "preset": null,
+  "sec": 4.62
+ },
+ "v-ask-gp-one-2": {
+  "key": "ask_gp_one",
+  "index": 2,
+  "who": "祖父",
+  "preset": null,
+  "sec": 1.44
+ },
+ "v-ask-gp-mother-0": {
+  "key": "ask_gp_mother",
+  "index": 0,
+  "who": "祖父",
+  "preset": null,
+  "sec": 5.44
+ },
+ "v-ask-gp-mother-2": {
+  "key": "ask_gp_mother",
+  "index": 2,
+  "who": "祖父",
+  "preset": null,
+  "sec": 3.65
+ },
+ "v-ask-k-reply-0": {
+  "key": "ask_k_reply",
+  "index": 0,
+  "who": "Ｋさん",
+  "preset": null,
+  "sec": 1.03
+ },
+ "v-ask-k-reply-2": {
+  "key": "ask_k_reply",
+  "index": 2,
+  "who": "Ｋさん",
+  "preset": null,
+  "sec": 2.28
+ },
+ "v-ask-k-salt-0": {
+  "key": "ask_k_salt",
+  "index": 0,
+  "who": "Ｋさん",
+  "preset": null,
+  "sec": 2.92
+ },
+ "v-ask-k-salt-2": {
+  "key": "ask_k_salt",
+  "index": 2,
+  "who": "Ｋさん",
+  "preset": null,
+  "sec": 4.42
+ },
+ "v-ask-k-dawn-0": {
+  "key": "ask_k_dawn",
+  "index": 0,
+  "who": "Ｋさん",
+  "preset": null,
+  "sec": 7.5
+ },
+ "v-ask-k-dawn-2": {
+  "key": "ask_k_dawn",
+  "index": 2,
+  "who": "Ｋさん",
+  "preset": null,
+  "sec": 2.97
+ },
+ "v-route-front-0": {
+  "key": "route_front",
+  "index": 0,
+  "who": "Ｋさん",
+  "preset": null,
+  "sec": 7.53
+ },
+ "v-route-sawa-0": {
+  "key": "route_sawa",
+  "index": 0,
+  "who": "Ｋさん",
+  "preset": null,
+  "sec": 6.29
+ },
+ "v-route-sawa-1": {
+  "key": "route_sawa",
+  "index": 1,
+  "who": "Ｋさん",
+  "preset": null,
+  "sec": 7.86
+ },
+ "v-sawa-late-0": {
+  "key": "sawa_late",
+  "index": 0,
+  "who": "Ｋさん",
+  "preset": null,
+  "sec": 9.66
+ },
+ "v-sawa-0": {
+  "key": "sawa",
+  "index": 0,
+  "who": "Ｋさんの声",
+  "preset": "wall",
+  "sec": 4.92
+ },
+ "v-sawa-1": {
+  "key": "sawa",
+  "index": 1,
+  "who": "Ｋさんの声",
+  "preset": "wall",
+  "sec": 3.17
+ },
+ "v-sawa-2": {
+  "key": "sawa",
+  "index": 2,
+  "who": "Ｋさん",
+  "preset": null,
+  "sec": 6.5
+ },
+ "v-phone-call-0": {
+  "key": "phone_call",
+  "index": 0,
+  "who": "母の声",
+  "preset": "phone",
+  "sec": 4.8
  },
  "v-door-choice": {
   "key": "door_choice",
   "index": 0,
   "who": "戸の外",
   "preset": "wall",
-  "sec": 3.98
+  "sec": 3.79
+ },
+ "v-ride-stop": {
+  "key": "ride_stop",
+  "index": 0,
+  "who": "Ｋさんの声",
+  "preset": "wall",
+  "sec": 4.03
  }
 }
