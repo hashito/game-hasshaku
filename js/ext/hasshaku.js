@@ -99,6 +99,19 @@ function hazeTexture() {
   return hazeTex;
 }
 
+// how far she has to fold here (0..1): full from 1.7 m to the wall over a doorway, nothing from 2.6 m; the lintels are found once
+function duckAt(root, S, p, floorY) {
+  if (!S.lintels) {
+    let top = root; while (top.parent) top = top.parent;
+    S.lintels = []; const b = new THREE.Box3(), s = new THREE.Vector3(), c = new THREE.Vector3();
+    top.traverse((m) => { if (m.isMesh && m.userData && m.userData.lintel) { b.setFromObject(m); b.getSize(s); b.getCenter(c); S.lintels.push({ x: c.x, z: c.z, hx: s.x / 2, hz: s.z / 2, y: b.min.y }); } });
+    if (!S.lintels.length) { S.lintels = null; return 0; }
+  }
+  let k = 0;
+  for (const L of S.lintels) { if (Math.abs(L.y - floorY - 2) > 1) continue; const d = Math.hypot(Math.max(0, Math.abs(p.x - L.x) - L.hx), Math.max(0, Math.abs(p.z - L.z) - L.hz)); k = Math.max(k, Math.min(1, (2.6 - d) / 0.9)); }
+  return k * k * (3 - 2 * k);
+}
+
 // the look contract of monster-std: { root, update(dt, st, cam), respawn(), dispose() }
 export function hasshakuLook() {
   const h = makeHasshaku();
@@ -118,6 +131,11 @@ export function hasshakuLook() {
       c.lookAt(st.state === 'chase' || st.state === 'lose' || st.state === 'near' ? cam : null);
       if (!st.moving) c.setSpeed(0); else c.setSpeed(null);
       c.update(dt);
+      // a doorway is lower than she is (P74): from 2.6 m before it she folds at the waist and the neck and comes through bent double, her face up
+      const k = duckAt(root, S, st.pos, st.floorY || 0), B = c.bones;
+      if (B && B.waist && k > 0) { B.waist.rotation.x += 1.3 * k; B.chest.rotation.x += 0.42 * k; B.neck.rotation.x -= 0.3 * k; B.head.rotation.x -= 0.35 * k; B.base.position.y = -0.1 * k; B.shL.rotation.x -= 1.6 * k; B.shR.rotation.x -= 1.75 * k; }
+      else if (B && B.base) B.base.position.y = 0;
+      h.haze.scale.y = 1 - 0.4 * k; if (S.hair === undefined) S.hair = root.getObjectByName('hair') || null; if (S.hair) S.hair.rotation.x = -0.75 * k;   // the hair and the arms hang straight down
       if (c.bones && c.bones.head) c.bones.head.rotation.z += Math.sin(S.t * 0.9) * 0.12 + (st.state === 'chase' ? 0.22 : 0.06);
     },
     respawn() {},

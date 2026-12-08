@@ -56,8 +56,11 @@ export function canvasTexture(lines, o = {}) {
     g.font = `${o.weight || 600} ${fs}px "Yu Mincho","Hiragino Mincho ProN","Noto Serif CJK JP",serif`;
     chars.forEach((ch, i) => g.fillText(ch, w / 2, fs * (i + 1)));
   } else {
-    const fs = o.size || Math.floor(h / (lines.length + 1) * 0.8);
-    lines.forEach((t, i) => { g.font = `${i === 0 && o.head ? 700 : 500} ${i === 0 && o.head ? fs * 1.25 : fs}px "Yu Mincho","Hiragino Mincho ProN","Noto Serif CJK JP",serif`; g.fillText(t, w / 2, (h / (lines.length + 1)) * (i + 1)); });
+    const fs = o.size || Math.floor(h / (lines.length + 1) * 0.8), font = (i, z) => { g.font = `${i === 0 && o.head ? 700 : 500} ${i === 0 && o.head ? z * 1.25 : z}px "Yu Mincho","Hiragino Mincho ProN","Noto Serif CJK JP",serif`; };
+    // every line stays on the sheet (P73): the body lines share one size, the one the longest of them needs; the heading has its own
+    const fit = (t, i) => { font(i, fs); return fs * Math.min(1, (w * 0.88) / Math.max(1, g.measureText(t).width)); };
+    const body = Math.min(...lines.map((t, i) => (i === 0 && o.head ? Infinity : fit(t, i))));
+    lines.forEach((t, i) => { font(i, i === 0 && o.head ? fit(t, 0) : body); g.fillText(t, w / 2, (h / (lines.length + 1)) * (i + 1)); });
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
@@ -506,7 +509,7 @@ export function dressVillage(ctx) {
     board.position.set(FX + 1.21, 2.62, -13.5); board.rotation.y = Math.PI / 2; G.add(board);
     box(1.2, 0.08, 4.4, M.roof, FX + 0.6, 2.45, -13.5);
     for (const z of [-15.6, -11.4]) { cyl(0.05, 0.05, 2.45, M.darkWood, FX + 1.15, 1.22, z, 6); addCol(FX + 1.05, z - 0.1, FX + 1.25, z + 0.1); }
-    { const st = new THREE.Group(); box(0.5, 1.0, 0.06, M.darkWood, 0, 0.6, 0, st); const sp = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.85), new THREE.MeshStandardMaterial({ map: canvasTexture(['醤油', 'あります'], { w: 160, h: 320, bg: '#e8dcc0', fg: '#6a2018', vertical: true, size: 56 }) })); sp.position.set(0, 0.6, 0.035); st.add(sp); at(st, FX + 2.2, 0, -15.9, Math.PI / 2); addCol(FX + 2.0, -16.2, FX + 2.4, -15.6, 0, 1.1, { low: true }); }
+    { const st = new THREE.Group(); box(0.5, 1.0, 0.06, M.darkWood, 0, 0.6, 0, st); const sp = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.85), new THREE.MeshStandardMaterial({ map: canvasTexture(['醤油', 'あります'], { w: 160, h: 400, bg: '#e8dcc0', fg: '#6a2018', vertical: true, size: 56 }) })); sp.position.set(0, 0.6, 0.035); st.add(sp); at(st, FX + 2.2, 0, -15.9, Math.PI / 2); addCol(FX + 2.0, -16.2, FX + 2.4, -15.6, 0, 1.1, { low: true }); }
     { const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.42, 14), M.lampGlow); ch.position.set(FX + 1.15, 2.05, -11.75); G.add(ch); const l = new THREE.PointLight(0xffc27a, 8, 9, 1.6); l.position.set(FX + 1.4, 2.0, -12.2); G.add(l); }
     // ---- inside: a village general store (Issue #4: "it did not look like a shop"). Wooden wall shelves full of goods (bottles,
     // cans, packets, boxes) with price strips, a glass showcase counter with the till, a lit drinks cooler by the door, an ice
@@ -533,7 +536,7 @@ export function dressVillage(ctx) {
         }
       };
       const priceTex = canvasTexture([''], { w: 512, h: 32, bg: '#ece6d4' });
-      { const c2 = priceTex.image.getContext('2d'); c2.fillStyle = '#7a2a20'; c2.font = '600 20px serif'; for (let i = 0; i < 7; i++) c2.fillText(`${pick([98, 128, 150, 198, 240, 380, 680])}円`, 12 + i * 72, 23); priceTex.needsUpdate = true; }
+      { const c2 = priceTex.image.getContext('2d'); c2.fillStyle = '#7a2a20'; c2.font = '600 20px serif'; for (let i = 0; i < 7; i++) c2.fillText(`${pick([98, 128, 150, 198, 240, 380, 680])}円`, 12 + i * 70, 23, 62); priceTex.needsUpdate = true; }
       const priceM = new THREE.MeshStandardMaterial({ map: priceTex, roughness: 1 });
       const goodsShelf = (w, h, d, levels, x, z, ry) => {
         const g = new THREE.Group(); at(g, x, 0, z, ry, goods);
@@ -640,8 +643,8 @@ export function dressVillage(ctx) {
     { const L = new THREE.Group(); at(L, 0.5, 0, -24); api.parts.gateLock = L; const iron = mat(0x3a3c3a, { metalness: 0.6, roughness: 0.45 });
       for (let i = 0; i < 5; i++) { const lk = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.009, 6, 10), iron); lk.position.set(-0.14 + i * 0.07, 1.0, 0.06); lk.rotation.y = i % 2 ? Math.PI / 2 : 0; L.add(lk); }
       box(0.13, 0.15, 0.05, M.brass, 0, 0.89, 0.07, L); const sh = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.009, 6, 12, Math.PI), iron); sh.position.set(0, 0.965, 0.07); L.add(sh); }
-    const notice = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.56), new THREE.MeshStandardMaterial({ map: canvasTexture(['三つの回し金', '朝日の昇る方', '正午に日のある方', '北の地蔵の方'], { w: 256, h: 340, bg: '#ddd3b6', fg: '#2e2820', head: true }), roughness: 1 }));
-    notice.position.set(-3.3 + 0.5, 1.5, -23.82); G.add(notice);
+    // the notice (N_NOTICE, the kit's paper) is pinned on a board of its own in front of the post
+    box(0.46, 0.5, 0.05, M.wood, -2.8, 1.43, -23.79);
   }
   // the far road beyond the wall: a plain bar closes it until the ride (the plan's wall still keeps the player in; the bar shows why), story.js takes it away in L5
   { const g = new THREE.Group(); at(g, 0.5, 0, -46.3); api.parts.roadBar = g; for (const x of [-3.7, 3.7]) box(0.14, 1.05, 0.14, M.darkWood, x, 0.52, 0, g);
@@ -708,7 +711,7 @@ export function dressVillage(ctx) {
   // pickups are the kit's item models (items / docs "kind", resting on their "y"); the gate notice stands upright on its post
   for (const o of world.interactables) {
     const ui = o.userData && o.userData.interact;
-    if (ui && ui.kind === 'doc' && ui.id === 'N_NOTICE') { o.rotation.x = Math.PI / 2; o.scale.setScalar(1.6); o.position.z = -23.72; }
+    if (ui && ui.kind === 'doc' && ui.id === 'N_NOTICE') { o.rotation.x = Math.PI / 2; o.scale.setScalar(1.1); o.position.z = -23.74; }
   }
   // every plain material gets a light texture from the shared catalog (Issue #4: "put a texture on basically everything"): world-space
   // (triplanar) mapping, so the boxes and cylinders need no UVs; the colour stays as a tint
