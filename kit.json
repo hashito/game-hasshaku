@@ -147,7 +147,8 @@
     "mark-sight.mjs",
     "pick-overlap.mjs",
     "rest-check.mjs",
-    "check-start.mjs"
+    "check-start.mjs",
+    "make-og.mjs"
   ],
   "hashes": {
     "js/kit/game-core.js": "c29bd1a4b570",
